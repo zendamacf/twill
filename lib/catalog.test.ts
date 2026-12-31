@@ -12,6 +12,6 @@ test("leaves the defaults out of the URL", () => {
   expect(queryParams({ view: "category", search: "" }).size).toBe(0);
 });
 
-test.each(["", "view=shelf", "view=constructor", "q=%20"])("uses the defaults for %j", (params) => {
+test.each(["", "view=shelf", "view=constructor", "q=%20", "q=%00"])("uses the defaults for %j", (params) => {
   expect(readQuery(new URLSearchParams(params))).toEqual({ view: "category", search: "" });
 });

@@ -22,7 +22,8 @@ export function readQuery(params: Pick<URLSearchParams, "get">): CatalogQuery {
   const view = params.get("view") ?? "";
   return {
     view: Object.hasOwn(VIEWS, view) ? (view as View) : "category",
-    search: (params.get("q") ?? "").trim().slice(0, MAX_SEARCH),
+    // A null character can't be sent to the database.
+    search: (params.get("q") ?? "").replaceAll("\0", "").trim().slice(0, MAX_SEARCH),
   };
 }
 
