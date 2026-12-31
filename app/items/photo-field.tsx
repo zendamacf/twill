@@ -54,6 +54,8 @@ export function PhotoField({
   const [error, setError] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
   const room = MAX_PHOTOS - photos.length;
+  // An upload after picking can leave room for fewer.
+  const chosen = picked.slice(0, room);
 
   const latest = useRef(photos);
   latest.current = photos;
@@ -121,13 +123,13 @@ export function PhotoField({
   function addPicked() {
     run(async () => {
       const failed: string[] = [];
-      for (const url of picked) {
+      for (const url of chosen) {
         if (!(await importPhoto(url))) failed.push(url);
       }
       // Failed photos stay selected, ready to try again.
       setPicked(failed);
       if (failed.length > 0) {
-        setFound((current) => current.filter((url) => failed.includes(url) || !picked.includes(url)));
+        setFound((current) => current.filter((url) => failed.includes(url) || !chosen.includes(url)));
         return;
       }
       setFound([]);
@@ -148,7 +150,7 @@ export function PhotoField({
   }
 
   function toggle(url: string) {
-    setPicked((current) => (current.includes(url) ? current.filter((other) => other !== url) : [...current, url]));
+    setPicked(chosen.includes(url) ? chosen.filter((other) => other !== url) : [...chosen, url]);
   }
 
   return (
@@ -239,8 +241,8 @@ export function PhotoField({
                 <button
                   type="button"
                   className="candidate"
-                  aria-pressed={picked.includes(url)}
-                  disabled={busy || (!picked.includes(url) && picked.length >= room)}
+                  aria-pressed={chosen.includes(url)}
+                  disabled={busy || (!chosen.includes(url) && chosen.length >= room)}
                   onClick={() => toggle(url)}
                 >
                   {/* biome-ignore lint/performance/noImgElement: a preview from the shop, not stored yet. */}
@@ -249,7 +251,7 @@ export function PhotoField({
               </li>
             ))}
           </ul>
-          <button type="button" className="secondary" disabled={busy || picked.length === 0} onClick={addPicked}>
+          <button type="button" className="secondary" disabled={busy || chosen.length === 0} onClick={addPicked}>
             Add selected
           </button>
         </>

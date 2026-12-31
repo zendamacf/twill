@@ -213,6 +213,29 @@ describe("photos", () => {
     expect(left.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false"]);
   });
 
+  test("unselects found photos that an upload leaves no room for", async () => {
+    vi.stubGlobal("createImageBitmap", async () => ({ width: 1, height: 1, close: () => {} }));
+    vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue({
+      fillRect: () => {},
+      drawImage: () => {},
+    } as never);
+    vi.spyOn(HTMLCanvasElement.prototype, "toBlob").mockImplementation((done) => done(new Blob(["x"])));
+    const { container } = show({ item: { ...saved, photos: ["1", "2", "3", "4"] } });
+    await find(["https://shop.example/1.jpg", "https://shop.example/2.jpg"]);
+    await userEvent.click(await screen.findByRole("button", { name: "Found 1" }));
+    await press("Found 2");
+    const input = container.querySelector('input[type="file"]') as HTMLInputElement;
+    await userEvent.upload(input, new File(["x"], "mine.jpg", { type: "image/jpeg" }));
+    await waitFor(() => expect(kept()).toBe(5));
+
+    const selected = screen.getAllByRole("button", { name: /^Found/, pressed: true });
+    expect(selected.map((button) => button.querySelector("img")?.alt)).toEqual(["Found 1"]);
+    await press("Add selected");
+
+    await waitFor(() => expect(kept()).toBe(6));
+    expect(vi.mocked(fetchPhoto).mock.calls).toEqual([["https://shop.example/1.jpg"]]);
+  });
+
   test("does not save while a photo is loading", async () => {
     let finish = (_: { error: string }) => {};
     vi.mocked(findPhotos).mockReturnValue(new Promise((resolve) => (finish = resolve)));
