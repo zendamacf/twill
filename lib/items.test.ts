@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { brandChoices, LIMITS, parseItem, startingSize, toColour } from "./items";
+import { brandChoices, LIMITS, MAX_TAG_LENGTH, MAX_TAGS, parseItem, startingSize, toColour } from "./items";
 
 function form(fields: Record<string, string> = {}) {
   const data = new FormData();
@@ -19,6 +19,7 @@ describe("parseItem", () => {
         fit: null,
         notes: "",
         bought_on: null,
+        tags: [],
       },
     });
   });
@@ -27,6 +28,20 @@ describe("parseItem", () => {
     expect(parseItem(form({ fit: "small", bought_on: "2024-02-29" }))).toMatchObject({
       item: { fit: "small", bought_on: "2024-02-29" },
     });
+  });
+
+  test("cleans up the tags", () => {
+    expect(parseItem(form({ tags: " Summer,work  wear,, summer " }))).toMatchObject({
+      item: { tags: ["summer", "work wear"] },
+    });
+  });
+
+  test("limits the number of tags and their length", () => {
+    const many = (count: number) => Array.from({ length: count }, (_, index) => `t${index}`).join();
+
+    expect(parseItem(form({ tags: many(MAX_TAGS) }))).toHaveProperty("item");
+    expect(parseItem(form({ tags: many(MAX_TAGS + 1) }))).toHaveProperty("error");
+    expect(parseItem(form({ tags: "a".repeat(MAX_TAG_LENGTH + 1) }))).toHaveProperty("error");
   });
 
   test.each([

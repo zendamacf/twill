@@ -33,6 +33,7 @@ const itemColumns = {
   fit: items.fit,
   notes: items.notes,
   bought_on: items.bought_on,
+  tags: items.tags,
 };
 
 export async function listItems(userId: string): Promise<Item[]> {
@@ -66,7 +67,8 @@ const matchesSearch = (search: string) =>
       .split(/\s+/)
       .filter(Boolean)
       .map((word) => {
-        const fields = [items.brand, items.style, items.category, items.colour, items.size, items.notes];
+        const tags = sql`array_to_string(${items.tags}, ' ')`;
+        const fields = [items.brand, items.style, items.category, items.colour, items.size, items.notes, tags];
         const pattern = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
         return sql`concat_ws(' ', ${sql.join(fields, sql`, `)}) ILIKE ${pattern}`;
       }),
@@ -195,6 +197,13 @@ export async function listBrands(userId: string) {
     .where(eq(items.userId, userId))
     .orderBy(items.brand);
   return rows.map((row) => row.brand);
+}
+
+/** Each tag the user has, to suggest while typing. */
+export async function listTags(userId: string) {
+  const tag = sql<string>`unnest(${items.tags})`;
+  const rows = await db.selectDistinct({ tag }).from(items).where(eq(items.userId, userId)).orderBy(tag);
+  return rows.map((row) => row.tag);
 }
 
 /** The size of the newest item with one, in each category. */

@@ -18,6 +18,7 @@ export async function GET() {
       item.fit ? FITS[item.fit] : "",
       item.notes,
       item.bought_on ?? "",
+      item.tags.join(", "),
     ]),
   ];
 

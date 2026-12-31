@@ -16,6 +16,7 @@ const item: Item = {
   fit: "large",
   notes: "line one\nline two",
   bought_on: null,
+  tags: ["work", "linen"],
   photos: [],
 };
 
@@ -29,8 +30,8 @@ test("exports the user's items as quoted CSV", async () => {
   expect(response.headers.get("Cache-Control")).toBe("no-store");
   // Decoding by hand keeps the byte order mark, which response.text() would drop.
   expect(Buffer.from(await response.arrayBuffer()).toString("utf8")).toBe(
-    "\uFEFFBrand,Style,Category,Colour,Size,Fit,Notes,Bought on\r\n" +
-      '"Acme, Inc","The ""good"" one",Tops,,M,Runs large,"line one\nline two",\r\n',
+    "\uFEFFBrand,Style,Category,Colour,Size,Fit,Notes,Bought on,Tags\r\n" +
+      '"Acme, Inc","The ""good"" one",Tops,,M,Runs large,"line one\nline two",,"work, linen"\r\n',
   );
 });
 

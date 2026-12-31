@@ -1,8 +1,8 @@
 import { parseCsv, type Row, unguard } from "./csv";
-import { CATEGORIES, COLOURS, FITS, type ItemInput, LENGTHS, parseItem, sizesFor, toColour } from "./items";
+import { CATEGORIES, COLOURS, FITS, type ItemInput, LENGTHS, parseItem, sizesFor, toColour, toTags } from "./items";
 
 /** The columns of an export, which an import reads back. */
-export const COLUMNS = ["Brand", "Style", "Category", "Colour", "Size", "Fit", "Notes", "Bought on"] as const;
+export const COLUMNS = ["Brand", "Style", "Category", "Colour", "Size", "Fit", "Notes", "Bought on", "Tags"] as const;
 
 /** Added to the file of skipped rows. An import ignores it, so that file can be corrected and imported. */
 export const PROBLEM = "Problem";
@@ -73,6 +73,7 @@ function canonical(values: Record<Column, string>) {
     fit: fit?.[0] ?? values.Fit,
     notes: values.Notes,
     bought_on: values["Bought on"],
+    tags: toTags(values.Tags).sort().join(","),
   };
 }
 
@@ -89,14 +90,17 @@ const valuesOf = (item: ItemInput): Values => ({
   Fit: item.fit ?? "",
   Notes: item.notes,
   "Bought on": item.bought_on ?? "",
+  Tags: item.tags.join(","),
 });
 
 const trimmed = (values: Values) =>
   Object.fromEntries(COLUMNS.map((column) => [column, lines(values[column])])) as Values;
 
 // Items that agree on every column are the same. Stored items are respelled like rows of a file, because an
-// old one may say "gray" where an import of it says "Grey".
-const key = (values: Values) => JSON.stringify(Object.values(canonical(trimmed(values))));
+// old one may say "gray" where an import of it says "Grey". Tags count only when the file has them, so that an
+// export from before there were tags still matches items that got some since.
+const key = (values: Values, withTags: boolean) =>
+  JSON.stringify(Object.values(canonical(trimmed(withTags ? values : { ...values, Tags: "" }))));
 
 /**
  * Sorts a file's rows into items to add and rows to skip. A row is a duplicate when the user already has an
@@ -104,9 +108,10 @@ const key = (values: Values) => JSON.stringify(Object.values(canonical(trimmed(v
  */
 export function planImport(table: Table, existing: ItemInput[], room: number, limit: string) {
   const columns = COLUMNS.map((column) => [column, columnAt(table.header, column)] as const);
+  const withTags = columnAt(table.header, "Tags") >= 0;
   const owned = new Map<string, number>();
   for (const item of existing) {
-    const same = key(valuesOf(item));
+    const same = key(valuesOf(item), withTags);
     owned.set(same, (owned.get(same) ?? 0) + 1);
   }
 
@@ -119,7 +124,7 @@ export function planImport(table: Table, existing: ItemInput[], room: number, li
     const form = new FormData();
     for (const [name, value] of Object.entries(canonical(values))) form.set(name, value);
     const result = parseItem(form);
-    const same = key(values);
+    const same = key(values, withTags);
     const count = owned.get(same) ?? 0;
 
     let reason = "";

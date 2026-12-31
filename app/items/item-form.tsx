@@ -19,12 +19,14 @@ import { BrandField } from "./brand-field";
 import { ColourField } from "./colour-field";
 import { useReturnToCatalog } from "./history";
 import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
+import { TagField } from "./tag-field";
 
 export function ItemForm({
   item,
   brand = "",
   category: startingCategory = CATEGORIES[0],
   brands,
+  tags,
   lastSizes = {},
   onAddAnother,
 }: {
@@ -32,6 +34,8 @@ export function ItemForm({
   brand?: string;
   category?: string;
   brands: string[];
+  /** The tags the user already has. */
+  tags: string[];
   lastSizes?: Record<string, string>;
   /** Given for a new item, to save it and start the next one. */
   onAddAnother?: (saved: { brand: string; category: string; size: string }) => void;
@@ -201,6 +205,7 @@ export function ItemForm({
               Bought on <small>optional</small>
               <input type="date" name="bought_on" defaultValue={item?.bought_on ?? ""} />
             </label>
+            <TagField saved={item?.tags ?? []} suggestions={tags} />
             <label>
               Notes <small>optional</small>
               <textarea name="notes" defaultValue={item?.notes} rows={3} maxLength={1000} />

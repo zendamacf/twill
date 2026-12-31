@@ -11,6 +11,7 @@ const item: ItemInput = {
   fit: null,
   notes: "",
   bought_on: null,
+  tags: [],
 };
 
 const table = (...rows: string[]) => readTable([COLUMNS.join(","), ...rows].join("\n")) as Table;
@@ -88,8 +89,22 @@ describe("planImport", () => {
     }
   });
 
+  test("reads tags, and compares them in any order", () => {
+    const tagged = { ...item, tags: ["work", "linen"] };
+
+    expect(plan(table('Acme,,Tops,,,,,,"Work, linen"')).items).toEqual([{ ...item, tags: ["linen", "work"] }]);
+    expect(plan(table('Acme,,Tops,,,,,,"linen, work"'), [tagged]).items).toEqual([]);
+    expect(plan(table("Acme,,Tops"), [tagged]).items).toEqual([item]);
+  });
+
+  test("knows a tagged item in a file from before there were tags", () => {
+    const old = readTable("Brand,Category\nAcme,Tops") as Table;
+
+    expect(plan(old, [{ ...item, tags: ["work"] }]).skipped[0].reason).toBe("You already have this item.");
+  });
+
   test("skips a row with a value outside the named columns, and keeps the value", () => {
-    const rows = table("Acme,,Tops,,,,soft,,warm");
+    const rows = table("Acme,,Tops,,,,soft,,,warm");
     const result = plan(rows);
 
     expect(result.items).toEqual([]);

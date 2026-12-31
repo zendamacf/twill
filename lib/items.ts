@@ -145,7 +145,10 @@ type Row = typeof items.$inferSelect;
 
 export type Fit = NonNullable<Row["fit"]>;
 
-export type ItemInput = Pick<Row, "brand" | "style" | "category" | "colour" | "size" | "fit" | "notes" | "bought_on">;
+export type ItemInput = Pick<
+  Row,
+  "brand" | "style" | "category" | "colour" | "size" | "fit" | "notes" | "bought_on" | "tags"
+>;
 
 export type Item = ItemInput & Pick<Row, "id"> & { photos: string[] };
 
@@ -155,6 +158,19 @@ export const MAX_PHOTOS = 6;
 export const PHOTO_EDGE = 800;
 
 export const LIMITS = { brand: 80, style: 120, notes: 1000 };
+
+export const MAX_TAGS = 20;
+export const MAX_TAG_LENGTH = 30;
+
+/** The tags in a list with commas, in lower case and once each. */
+export const toTags = (text: string) => [
+  ...new Set(
+    text
+      .split(",")
+      .map((tag) => tag.trim().replace(/\s+/g, " ").toLowerCase())
+      .filter(Boolean),
+  ),
+];
 
 export function isDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "1900") return false;
@@ -178,6 +194,7 @@ export function parseItem(
   const fit = text("fit");
   const notes = text("notes");
   const boughtOn = text("bought_on");
+  const tags = toTags(text("tags"));
 
   if (!brand) return { error: "Enter a brand." };
   for (const [name, limit] of Object.entries(LIMITS)) {
@@ -190,6 +207,10 @@ export function parseItem(
   if (size && size !== saved?.size && !isSize(category, size)) return { error: "Choose a size." };
   if (fit && !Object.hasOwn(FITS, fit)) return { error: "Choose how it fits." };
   if (boughtOn && !isDate(boughtOn)) return { error: "Enter a valid date." };
+  if (tags.length > MAX_TAGS) return { error: `Add up to ${MAX_TAGS} tags.` };
+  if (tags.some((tag) => tag.length > MAX_TAG_LENGTH)) {
+    return { error: `Keep each tag under ${MAX_TAG_LENGTH} characters.` };
+  }
 
   return {
     item: {
@@ -201,6 +222,7 @@ export function parseItem(
       fit: (fit || null) as Fit | null,
       notes,
       bought_on: boughtOn || null,
+      tags,
     },
   };
 }
