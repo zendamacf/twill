@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type Item, LIMITS, matches, parseItem } from "./items";
+import { type Item, LIMITS, matches, parseItem, toColour } from "./items";
 
 function form(fields: Record<string, string> = {}) {
   const data = new FormData();
@@ -33,6 +33,9 @@ describe("parseItem", () => {
     [{ brand: " " }, "Enter a brand."],
     [{ category: "Hats" }, "Choose a category."],
     [{ fit: "toString" }, "Choose how it fits."],
+    [{ colour: "Washed indigo" }, "Choose a colour."],
+    [{ size: "Medium" }, "Choose a size."],
+    [{ size: "US 9" }, "Choose a size."],
     [{ bought_on: "2023-02-29" }, "Enter a valid date."],
     [{ bought_on: "2024-13-01" }, "Enter a valid date."],
     [{ bought_on: "1899-12-31" }, "Enter a valid date."],
@@ -46,6 +49,39 @@ describe("parseItem", () => {
     expect(parseItem(form({ [name]: "a".repeat(limit + 1) }))).toEqual({
       error: `Keep the ${name} under ${limit} characters.`,
     });
+  });
+});
+
+describe("colour and size lists", () => {
+  test("accepts a listed colour and a size that suits the category", () => {
+    expect(parseItem(form({ category: "Shoes", colour: "Navy", size: "US 9.5" }))).toMatchObject({
+      item: { colour: "Navy", size: "US 9.5" },
+    });
+  });
+
+  test("joins a trouser waist and length", () => {
+    const jeans = { category: "Trousers and jeans", size: "W32" };
+    expect(parseItem(form({ ...jeans, length: "L34" }))).toMatchObject({ item: { size: "W32 L34" } });
+    expect(parseItem(form(jeans))).toMatchObject({ item: { size: "W32" } });
+    expect(parseItem(form({ ...jeans, length: "L99" }))).toEqual({ error: "Choose a size." });
+    expect(parseItem(form({ category: "Tops", size: "M", length: "L34" }))).toMatchObject({ item: { size: "M" } });
+  });
+
+  test("lets an edit keep its saved values, but not change to other unlisted ones", () => {
+    const saved = { colour: "Washed indigo", size: "Medium tall" };
+    expect(parseItem(form(saved), saved)).toMatchObject({ item: saved });
+    expect(parseItem(form({ colour: "Teal-ish" }), saved)).toEqual({ error: "Choose a colour." });
+  });
+
+  test.each([
+    ["navy", "Navy"],
+    [" Gray ", "Grey"],
+    ["Washed Navy", "Navy"],
+    ["Black/White", ""],
+    ["Washed indigo", ""],
+    ["constructor", ""],
+  ])("reads the shop colour %j as %j", (text, colour) => {
+    expect(toColour(text)).toBe(colour);
   });
 });
 

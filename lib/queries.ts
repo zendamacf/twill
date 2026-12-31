@@ -46,6 +46,12 @@ export async function listItems(userId: string): Promise<Item[]> {
   return rows.map((row) => ({ ...row, photos: byItem.get(row.id)?.map((photo) => photo.id) ?? [] }));
 }
 
+/** The values an edit may keep even if they are no longer offered. */
+export async function getSavedChoices(userId: string, id: string) {
+  const rows = await db.select({ colour: items.colour, size: items.size }).from(items).where(ownItem(userId, id));
+  return rows[0];
+}
+
 export async function getPhoto(userId: string, photoId: string, size: "image" | "thumb") {
   const rows = await db
     .select({ data: itemPhotos[size] })

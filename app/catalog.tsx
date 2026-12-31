@@ -1,7 +1,19 @@
 "use client";
 
 import { type FormEvent, useRef, useState, useTransition } from "react";
-import { CATEGORIES, FITS, type Item, matches } from "@/lib/items";
+import {
+  CATEGORIES,
+  COLOURS,
+  FITS,
+  type Item,
+  isSize,
+  LENGTHS,
+  matches,
+  sizesFor,
+  splitSize,
+  takesLength,
+  toColour,
+} from "@/lib/items";
 import { deleteItem, saveItem } from "./actions";
 import { Logo } from "./logo";
 import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
@@ -170,7 +182,7 @@ function ItemCard({ item, view, onOpen }: { item: Item; view: View; onOpen: () =
 }
 
 function ItemDialog({
-  editing: { item, brand, category },
+  editing: { item, brand, category: initialCategory },
   brands,
   onClose,
 }: {
@@ -179,6 +191,10 @@ function ItemDialog({
   onClose: () => void;
 }) {
   const [error, setError] = useState("");
+  const [category, setCategory] = useState(initialCategory);
+  const [savedSize, savedLength] = splitSize(item?.size ?? "");
+  const [size, setSize] = useState(savedSize);
+  const [length, setLength] = useState(savedLength);
   const [pending, startTransition] = useTransition();
   const opened = useRef(false);
   const formRef = useRef<HTMLFormElement>(null);
@@ -187,12 +203,23 @@ function ItemDialog({
 
   // Fills in what the shop page says, without replacing anything already typed.
   function fill(details: { brand: string; name: string; colour: string }) {
-    const values = { brand: details.brand, style: details.name, colour: details.colour };
+    const values = { brand: details.brand, style: details.name, colour: toColour(details.colour) };
     for (const [name, value] of Object.entries(values)) {
       const input = formRef.current?.elements.namedItem(name);
-      if (input instanceof HTMLInputElement && !input.value.trim()) input.value = value;
+      const fillable = input instanceof HTMLInputElement || input instanceof HTMLSelectElement;
+      if (fillable && value && !input.value.trim()) input.value = value;
     }
   }
+
+  // Sizes differ between categories, so drop one that the new category doesn't offer.
+  function changeCategory(next: string) {
+    setCategory(next);
+    if (size !== savedSize && !isSize(next, size)) setSize("");
+  }
+
+  // A value saved before these were lists stays selectable, so that editing doesn't lose it.
+  const oldColour = item?.colour && !(COLOURS as readonly string[]).includes(item.colour) ? item.colour : "";
+  const oldSize = savedSize && !isSize(category, savedSize) ? savedSize : "";
 
   function open(dialog: HTMLDialogElement | null) {
     if (dialog && !opened.current) {
@@ -249,7 +276,7 @@ function ItemDialog({
         </label>
         <label>
           Category
-          <select name="category" defaultValue={category}>
+          <select name="category" value={category} onChange={(event) => changeCategory(event.target.value)}>
             {CATEGORIES.map((name) => (
               <option key={name}>{name}</option>
             ))}
@@ -258,12 +285,39 @@ function ItemDialog({
         <div className="pair">
           <label>
             Colour <small>optional</small>
-            <input name="colour" defaultValue={item?.colour} maxLength={40} autoComplete="off" />
+            <select name="colour" defaultValue={item?.colour ?? ""}>
+              <option value="">Not set</option>
+              {oldColour && <option>{oldColour}</option>}
+              {COLOURS.map((name) => (
+                <option key={name}>{name}</option>
+              ))}
+            </select>
           </label>
           <label>
             Size <small>optional</small>
-            <input name="size" defaultValue={item?.size} maxLength={40} autoComplete="off" />
+            <select name="size" value={size} onChange={(event) => setSize(event.target.value)}>
+              <option value="">Not set</option>
+              {oldSize && <option>{oldSize}</option>}
+              {sizesFor(category).map((group) => (
+                <optgroup key={group.label} label={group.label}>
+                  {group.sizes.map((name) => (
+                    <option key={name}>{name}</option>
+                  ))}
+                </optgroup>
+              ))}
+            </select>
           </label>
+          {takesLength(category, size) && (
+            <label>
+              Length <small>optional</small>
+              <select name="length" value={length} onChange={(event) => setLength(event.target.value)}>
+                <option value="">Not set</option>
+                {LENGTHS.map((name) => (
+                  <option key={name}>{name}</option>
+                ))}
+              </select>
+            </label>
+          )}
         </div>
         <fieldset>
           <legend>

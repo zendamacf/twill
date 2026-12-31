@@ -56,7 +56,7 @@ export function parseProductPage(html: string, pageUrl: string): ProductPage {
 
   // With several colours on one page there is no telling which one was bought.
   const colours = new Set(
-    [product, ...variants].map((node) => clean(node.color, LIMITS.colour)).filter((colour) => colour !== ""),
+    [product, ...variants].map((node) => clean(node.color, 80)).filter((colour) => colour !== ""),
   );
   const colour = colours.size === 1 ? [...colours][0] : "";
 

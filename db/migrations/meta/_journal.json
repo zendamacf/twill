@@ -22,6 +22,20 @@
       "when": 1798708833852,
       "tag": "0002_outgoing_silver_centurion",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1798711349701,
+      "tag": "0003_tidy_colour_and_size",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1798711496240,
+      "tag": "0004_split_trouser_sizes",
+      "breakpoints": true
     }
   ]
 }

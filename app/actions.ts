@@ -9,7 +9,7 @@ import { MAX_PHOTOS, parseItem } from "@/lib/items";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { processPhoto, shrinkPhoto } from "@/lib/photos";
 import { type ProductPage, parseProductPage } from "@/lib/product-page";
-import { insertItem, type PhotoEntry, removeItem, updateItem } from "@/lib/queries";
+import { getSavedChoices, insertItem, type PhotoEntry, removeItem, updateItem } from "@/lib/queries";
 import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
 import { users } from "@/lib/schema";
 import { createSession, endSession, requireUser } from "@/lib/session";
@@ -117,7 +117,8 @@ export async function fetchPhoto(link: string): Promise<{ photo: Uint8Array } | 
 /** Adds an item, or updates it when an id is given. */
 export async function saveItem(id: string | null, form: FormData): Promise<{ error?: string }> {
   const user = await requireUser();
-  const result = parseItem(form);
+  const saved = id === null ? undefined : await getSavedChoices(user.id, id);
+  const result = parseItem(form, saved);
   if ("error" in result) return result;
 
   const entries = form.getAll("photo");
