@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Logo } from "../logo";
+import { HomeLink } from "../home-link";
 import { BackLink } from "./back-link";
 
 export function ItemPage({ children }: { children: ReactNode }) {
@@ -7,7 +7,7 @@ export function ItemPage({ children }: { children: ReactNode }) {
     <main>
       <header className="masthead item-header denim">
         <div className="wrap top">
-          <Logo />
+          <HomeLink />
           <BackLink />
         </div>
       </header>

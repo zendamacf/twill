@@ -6,8 +6,8 @@ import { useSearchParams } from "next/navigation";
 import { useLayoutEffect, useRef, useState } from "react";
 import { CATEGORIES, type Item, matches } from "@/lib/items";
 import { AccountMenu } from "./account-menu";
+import { HomeLink } from "./home-link";
 import { rememberScroll, restoreScroll } from "./items/history";
-import { Logo } from "./logo";
 
 const VIEWS = { category: "Category", brand: "Brand" } as const;
 
@@ -72,11 +72,19 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
     changeQuery("");
   }
 
+  // Already on the catalog, so the logo has to reset it: the URL alone doesn't.
+  function reset() {
+    setSearching(false);
+    setQuery("");
+    setView("category");
+    window.scrollTo(0, 0);
+  }
+
   return (
     <>
       <header className="masthead denim">
         <div className="wrap top">
-          <Logo />
+          <HomeLink onNavigate={reset} />
           {searching && (
             <input
               ref={focusSearch ? focus : undefined}

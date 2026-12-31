@@ -14,6 +14,11 @@ export function restoreScroll() {
   if (y !== null) requestAnimationFrame(() => window.scrollTo(0, y));
 }
 
+/** So that the catalog opens at the top. */
+export function forgetScroll() {
+  scroll = null;
+}
+
 /** Leaves an item's page. Going back keeps the catalog's grouping and search, which are in its URL. */
 export function useReturnToCatalog() {
   const router = useRouter();

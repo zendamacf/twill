@@ -75,6 +75,11 @@ a {
   aspect-ratio: 132 / 64;
 }
 
+.home {
+  flex: none;
+  border-radius: 4px;
+}
+
 .logo-label,
 .logo-dot {
   fill: var(--label);
