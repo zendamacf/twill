@@ -1,9 +1,10 @@
 import "server-only";
-import { and, count, desc, eq, ne, notInArray, sql } from "drizzle-orm";
-import type { CatalogPage, CatalogQuery } from "./catalog";
+import { and, count, desc, eq, gte, lte, ne, notInArray, type SQL, sql } from "drizzle-orm";
+import type { CatalogPage, CatalogQuery, View } from "./catalog";
 import { db } from "./db";
+import { type FilterOptions, type Filters, type Sort, sortOptions } from "./filters";
 import { planImport, type Table } from "./import";
-import { CATEGORIES, type Item, type ItemInput } from "./items";
+import { ALL_SIZES, CATEGORIES, COLOURS, type Item, type ItemInput } from "./items";
 import type { Photo } from "./photos";
 import { MAX_ITEMS, MAX_PHOTO_STORAGE, QuotaError } from "./quota";
 import { itemPhotos, items, users } from "./schema";
@@ -71,19 +72,47 @@ const matchesSearch = (search: string) =>
       }),
   );
 
-const categoryOrder = sql`array_position(ARRAY[${sql.join(
-  CATEGORIES.map((name) => sql`${name}`),
-  sql`, `,
-)}]::text[], ${items.category})`;
+const matchesFilters = ({ category, colour, size, from, to }: Filters) =>
+  and(
+    category ? eq(items.category, category) : undefined,
+    colour ? eq(items.colour, colour) : undefined,
+    size ? eq(items.size, size) : undefined,
+    from ? gte(items.bought_on, from) : undefined,
+    to ? lte(items.bought_on, to) : undefined,
+  );
+
+// Null for a value that the list doesn't have, which puts it last.
+const placeIn = (list: readonly string[], value: SQL) =>
+  sql`array_position(ARRAY[${sql.join(
+    list.map((name) => sql`${name}`),
+    sql`, `,
+  )}]::text[], ${value})`;
+
+const categoryOrder = placeIn(CATEGORIES, sql`${items.category}`);
+const brandOrder = sql`lower(${items.brand})`;
+
+// Keeps the items of each group together.
+const GROUP_ORDER: Record<View, SQL[]> = { category: [categoryOrder], brand: [brandOrder], all: [] };
+
+// Items that tie are in the order for "brand", which adds nothing.
+const SORT_ORDER: Record<Sort, SQL[]> = {
+  brand: [],
+  newest: [sql`${items.bought_on} DESC NULLS LAST`],
+  oldest: [sql`${items.bought_on} ASC NULLS LAST`],
+  added: [sql`${items.createdAt} DESC`],
+  colour: [placeIn(COLOURS, sql`${items.colour}`), sql`nullif(${items.colour}, '')`],
+  // "W32 L34" goes with "W32".
+  size: [placeIn(ALL_SIZES, sql`split_part(${items.size}, ' L', 1)`), sql`nullif(${items.size}, '')`],
+};
 
 /** Part of the catalog, with the items of each group together. */
 export async function listCatalog(
   userId: string,
-  { view, search }: CatalogQuery,
+  { view, search, filters }: CatalogQuery,
   offset: number,
   limit: number,
 ): Promise<CatalogPage> {
-  const matching = matchesSearch(search);
+  const matching = and(matchesSearch(search), matchesFilters(filters));
   const cover = db
     .select({ id: itemPhotos.id })
     .from(itemPhotos)
@@ -104,8 +133,9 @@ export async function listCatalog(
     .leftJoinLateral(cover, sql`true`)
     .where(and(eq(items.userId, userId), matching))
     .orderBy(
-      ...(view === "category" ? [categoryOrder] : []),
-      sql`lower(${items.brand})`,
+      ...GROUP_ORDER[view],
+      ...SORT_ORDER[filters.sort],
+      brandOrder,
       categoryOrder,
       sql`${items.bought_on} DESC NULLS LAST`,
       desc(items.createdAt),
@@ -140,6 +170,21 @@ export async function getItem(userId: string, id: string): Promise<(Item & { ver
     .where(and(eq(items.userId, userId), eq(itemPhotos.itemId, row.id)))
     .orderBy(itemPhotos.position);
   return { ...row, photos: photos.map((photo) => photo.id) };
+}
+
+/** What the user can filter by. */
+export async function listFilterOptions(userId: string): Promise<FilterOptions> {
+  const values = (column: typeof items.category | typeof items.colour | typeof items.size) =>
+    sql<string[]>`coalesce(array_agg(DISTINCT ${column}), '{}')`;
+  const [options] = await db
+    .select({
+      categories: values(items.category),
+      colours: values(items.colour),
+      sizes: values(items.size),
+    })
+    .from(items)
+    .where(eq(items.userId, userId));
+  return sortOptions(options);
 }
 
 /** Each brand the user has, to suggest while typing. */

@@ -1,5 +1,6 @@
 import { beforeEach, expect, test, vi } from "vitest";
 import { PAGE_SIZE } from "@/lib/catalog";
+import { NO_FILTERS } from "@/lib/filters";
 import { listCatalog } from "@/lib/queries";
 import { MAX_ITEMS } from "@/lib/quota";
 import { getUser } from "@/lib/session";
@@ -16,11 +17,16 @@ beforeEach(() => {
 });
 
 test("lists the user's own items", async () => {
-  const response = await get("view=brand&q=navy&offset=60&limit=30");
+  const response = await get("view=brand&q=navy&size=M&offset=60&limit=30");
 
   expect(await response.json()).toEqual([]);
   expect(response.headers.get("Cache-Control")).toBe("no-store");
-  expect(listCatalog).toHaveBeenCalledWith("user-1", { view: "brand", search: "navy" }, 60, 30);
+  expect(listCatalog).toHaveBeenCalledWith(
+    "user-1",
+    { view: "brand", search: "navy", filters: { ...NO_FILTERS, size: "M" } },
+    60,
+    30,
+  );
 });
 
 test.each([

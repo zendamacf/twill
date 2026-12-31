@@ -4,6 +4,7 @@ import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import type { CatalogPage, CatalogQuery } from "./catalog";
 import { db } from "./db";
+import { type Filters, NO_FILTERS } from "./filters";
 import {
   getItem,
   getPhoto,
@@ -13,6 +14,7 @@ import {
   lastSizes,
   listBrands,
   listCatalog,
+  listFilterOptions,
   listItems,
   previewImport,
   removeItem,
@@ -40,6 +42,7 @@ async function newUser() {
   return id;
 }
 
+const names = (page: CatalogPage) => page.items.map((found) => found.style);
 const versionOf = async (userId: string, id: string) => (await getItem(userId, id))?.version ?? "";
 
 afterAll(async () => {
@@ -65,13 +68,14 @@ describe("one user and another's item", () => {
 
   test("cannot read it", async () => {
     expect(await listItems(other)).toEqual([]);
-    expect(await listCatalog(other, { view: "category", search: "" }, 0, 10)).toEqual({
+    expect(await listCatalog(other, { view: "category", search: "", filters: NO_FILTERS }, 0, 10)).toEqual({
       items: [],
       found: 0,
       total: 0,
     });
     expect(await getItem(other, id)).toBeNull();
     expect(await listBrands(other)).toEqual([]);
+    expect(await listFilterOptions(other)).toEqual({ categories: [], colours: [], sizes: [] });
     expect(await lastSizes(other)).toEqual({});
     expect(await getItem(owner, id)).toMatchObject({ id, photos: [photoId] });
     expect(await getSavedChoices(other, id)).toBeUndefined();
@@ -111,8 +115,7 @@ test("remembers the newest size in each category", async () => {
 describe("listCatalog", () => {
   let user: string;
   const list = async (query: Partial<CatalogQuery>, offset = 0, limit = 10) =>
-    listCatalog(user, { view: "category", search: "", ...query }, offset, limit);
-  const names = (page: CatalogPage) => page.items.map((found) => found.style);
+    listCatalog(user, { view: "category", search: "", filters: NO_FILTERS, ...query }, offset, limit);
 
   beforeAll(async () => {
     user = await newUser();
@@ -154,7 +157,63 @@ describe("listCatalog", () => {
     await insertItem(owner, item, [photo(1), photo(2)]);
     const [saved] = await listItems(owner);
 
-    expect((await listCatalog(owner, { view: "brand", search: "" }, 0, 10)).items[0].cover).toBe(saved.photos[0]);
+    expect((await listCatalog(owner, { view: "brand", search: "", filters: NO_FILTERS }, 0, 10)).items[0].cover).toBe(
+      saved.photos[0],
+    );
+  });
+});
+
+describe("filters", () => {
+  let user: string;
+  const list = async (filters: Partial<Filters>) =>
+    names(await listCatalog(user, { view: "all", search: "", filters: { ...NO_FILTERS, ...filters } }, 0, 10));
+
+  beforeAll(async () => {
+    user = await newUser();
+    await db.insert(items).values(
+      [
+        { brand: "A", style: "1", category: "Shoes", colour: "Red", size: "UK 9", bought_on: "2024-01-01" },
+        { brand: "B", style: "2", colour: "Navy", size: "L", bought_on: "2024-06-01" },
+        { brand: "C", style: "3", colour: "Navy", size: "S", bought_on: "2025-01-01" },
+        { brand: "D", style: "4" },
+      ].map((values, index) => ({ ...item, ...values, userId: user, createdAt: new Date(2025, 0, index + 1) })),
+    );
+  });
+
+  test.each<[Partial<Filters>, string[]]>([
+    [{}, ["1", "2", "3", "4"]],
+    [{ category: "Tops" }, ["2", "3", "4"]],
+    [{ colour: "Navy", size: "S" }, ["3"]],
+    [{ from: "2024-06-01", to: "2025-01-01" }, ["2", "3"]],
+    [{ to: "2024-05-31" }, ["1"]],
+    [{ sort: "newest" }, ["3", "2", "1", "4"]],
+    [{ sort: "oldest" }, ["1", "2", "3", "4"]],
+    [{ sort: "added" }, ["4", "3", "2", "1"]],
+    [{ sort: "colour" }, ["2", "3", "1", "4"]],
+    [{ sort: "size" }, ["3", "2", "1", "4"]],
+  ])("with %j, lists %j", async (filters, styles) => {
+    expect(await list(filters)).toEqual(styles);
+  });
+
+  test("sorts within each group", async () => {
+    const sorted = { search: "", filters: { ...NO_FILTERS, sort: "newest" } } as const;
+
+    expect(names(await listCatalog(user, { view: "category", ...sorted }, 0, 10))).toEqual(["3", "2", "4", "1"]);
+    expect(names(await listCatalog(user, { view: "brand", ...sorted }, 0, 10))).toEqual(["1", "2", "3", "4"]);
+  });
+
+  test("counts and searches within the filters", async () => {
+    const query = { view: "all", search: "b", filters: { ...NO_FILTERS, colour: "Navy" } } as const;
+
+    expect(await listCatalog(user, query, 0, 10)).toMatchObject({ items: [{ style: "2" }], found: 1, total: 4 });
+  });
+
+  test("offers the values that the user's items have", async () => {
+    expect(await listFilterOptions(user)).toEqual({
+      categories: ["Tops", "Shoes"],
+      colours: ["Navy", "Red"],
+      sizes: ["S", "L", "UK 9"],
+    });
   });
 });
 
