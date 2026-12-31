@@ -29,6 +29,18 @@ describe("processPhoto", () => {
     expect(metadata.exif).toBeUndefined();
   });
 
+  test.each(["jpeg", "png", "webp", "gif", "avif"] as const)("accepts %s", async (format) => {
+    const input = await picture(20, 20).toFormat(format).toBuffer();
+
+    await expect(processPhoto(input)).resolves.toHaveProperty("image");
+  });
+
+  test("refuses TIFF", async () => {
+    const input = await picture(20, 20).tiff().toBuffer();
+
+    await expect(processPhoto(input)).rejects.toThrow("Unsupported image format");
+  });
+
   test("refuses SVG", async () => {
     const svg = Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"/>');
 

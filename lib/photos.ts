@@ -8,7 +8,18 @@ const FORMATS = ["jpeg", "png", "webp", "gif", "heif"];
 
 export type Photo = { image: Buffer; thumb: Buffer };
 
+// Judged by the first bytes, so that no other format reaches the image library's parsers.
+function isAllowedFile(input: Buffer) {
+  const text = (start: number, end: number) => input.toString("latin1", start, end);
+  if (text(0, 3) === "\xff\xd8\xff" || text(0, 8) === "\x89PNG\r\n\x1a\n") return true;
+  if (text(0, 6) === "GIF87a" || text(0, 6) === "GIF89a") return true;
+  if (text(0, 4) === "RIFF" && text(8, 12) === "WEBP") return true;
+  // AVIF lists its brands in a leading "ftyp" box.
+  return text(4, 8) === "ftyp" && /avif|avis/.test(text(8, Math.min(input.readUInt32BE(0), 64)));
+}
+
 async function resize(input: Buffer, edge: number, quality: number) {
+  if (!isAllowedFile(input)) throw new Error("Unsupported image format");
   const source = sharp(input, { limitInputPixels: 50_000_000 });
   const { format } = await source.metadata();
   if (!FORMATS.includes(format)) throw new Error("Unsupported image format");

@@ -15,6 +15,8 @@ Point your HTTPS reverse proxy at `127.0.0.1:3000`, passing the original `Host` 
 
 Login and sign-up are rate-limited by client address, taken from the last entry of `X-Forwarded-For`. Have the proxy set it (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), or all users share one limit. With several proxies in a row, the last one must pass on the client's address. Without a proxy, a client can forge the header and get around the limits.
 
+The app connects to Postgres as `twill_app`, which can read and write rows but not change the database. Migrations run as the owner, `twill`.
+
 Each user can keep up to 5000 items and 1 GB of photos.
 
 On a trusted home network without HTTPS, set `APP_PORT=3000` and `COOKIE_SECURE=false` instead of using a proxy. Passwords then travel unencrypted.
@@ -43,7 +45,14 @@ npm run test:watch     # run them again as files change
 npm run test:coverage  # also report coverage
 ```
 
-The tests need no database or network. Test files sit next to the code they cover, as `*.test.ts`. The coverage report prints in the terminal, and `coverage/index.html` shows it line by line. CI runs the same command.
+These tests need no database or network. Test files sit next to the code they cover, as `*.test.ts`. The coverage report prints in the terminal, and `coverage/index.html` shows it line by line. CI runs the same command.
+
+`npm run test:db` checks against a real database that one account cannot reach another's data. It reads the `PG*` variables, needs the migrations applied, and deletes the users it creates:
+
+```sh
+set -a && . ./.env && set +a
+npm run test:db
+```
 
 ## Release
 
@@ -68,12 +77,12 @@ Back up the database, which includes the photos, so the file grows as you add th
 docker compose exec -T db pg_dump -U twill -Fc twill > backup.dump
 ```
 
-Restore a backup, replacing what is in the database:
+Restore a backup, replacing what is in the database. On a new server, run `docker compose up -d --build` first, so that the `twill_app` role exists:
 
 ```sh
 docker compose stop app
 docker compose exec -T db pg_restore -U twill -d twill --clean --if-exists --exit-on-error --single-transaction < backup.dump
-docker compose start app
+docker compose up -d
 ```
 
 Give a user a new random password (the app does not send email):

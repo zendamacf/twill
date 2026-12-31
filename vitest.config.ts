@@ -1,5 +1,5 @@
 import { fileURLToPath } from "node:url";
-import { defineConfig } from "vitest/config";
+import { configDefaults, defineConfig } from "vitest/config";
 
 const path = (relative: string) => fileURLToPath(new URL(relative, import.meta.url));
 
@@ -14,6 +14,8 @@ export default defineConfig({
   test: {
     environment: "node",
     include: ["{app,lib}/**/*.test.{ts,tsx}"],
+    // These need a database: npm run test:db.
+    exclude: [...configDefaults.exclude, "**/*.db.test.ts"],
     restoreMocks: true,
     coverage: {
       provider: "v8",

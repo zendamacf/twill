@@ -6,10 +6,16 @@ import { redirect } from "next/navigation";
 import { db } from "./db";
 import { sessions, users } from "./schema";
 
-const COOKIE = "session";
 const MAX_AGE_SECONDS = 60 * 60 * 24 * 90;
 
 export type User = Pick<typeof users.$inferSelect, "id" | "email">;
+
+// A __Host- cookie can't be set by a subdomain or over plain HTTP, and needs Secure.
+function sessionCookie() {
+  const secure = process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false";
+  const options = { httpOnly: true, sameSite: "lax", secure, path: "/" } as const;
+  return { name: secure ? "__Host-session" : "session", options };
+}
 
 // The database keeps only the hash, so a leaked table contains no usable tokens.
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
@@ -22,24 +28,21 @@ export async function createSession(userId: string) {
     userId,
     expiresAt: sql`now() + make_interval(secs => ${MAX_AGE_SECONDS})`,
   });
-  (await cookies()).set(COOKIE, token, {
-    httpOnly: true,
-    sameSite: "lax",
-    secure: process.env.NODE_ENV === "production" && process.env.COOKIE_SECURE !== "false",
-    maxAge: MAX_AGE_SECONDS,
-    path: "/",
-  });
+  const { name, options } = sessionCookie();
+  (await cookies()).set(name, token, { ...options, maxAge: MAX_AGE_SECONDS });
 }
 
 export async function endSession() {
   const jar = await cookies();
-  const token = jar.get(COOKIE)?.value;
+  const { name, options } = sessionCookie();
+  const token = jar.get(name)?.value;
   if (token) await db.delete(sessions).where(eq(sessions.tokenHash, hashToken(token)));
-  jar.delete(COOKIE);
+  // Not jar.delete(), which leaves out Secure: the browser would ignore it for a __Host- cookie.
+  jar.set(name, "", { ...options, maxAge: 0 });
 }
 
 export async function getUser(): Promise<User | null> {
-  const token = (await cookies()).get(COOKIE)?.value;
+  const token = (await cookies()).get(sessionCookie().name)?.value;
   if (!token) return null;
   const rows = await db
     .select({ id: users.id, email: users.email })

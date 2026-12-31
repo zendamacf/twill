@@ -4,6 +4,8 @@ on:
   push:
     branches: [main]
   pull_request:
+  # The publish workflow runs this before it builds.
+  workflow_call:
 
 permissions:
   contents: read
@@ -12,12 +14,48 @@ jobs:
   vitest:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: actions/setup-node@v6
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
         with:
           node-version-file: .nvmrc
           cache: npm
       - run: npm ci
       - run: npm run test:coverage
+
+  # Checks that accounts stay separate, as the role the app uses under Docker Compose.
+  database:
+    runs-on: ubuntu-latest
+    services:
+      db:
+        image: postgres:18-alpine
+        env:
+          POSTGRES_USER: twill
+          POSTGRES_DB: twill
+          POSTGRES_PASSWORD: ci-only
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -h 127.0.0.1 -U twill"
+          --health-interval 5s
+          --health-retries 10
+    env:
+      PGHOST: localhost
+      PGDATABASE: twill
+      PGUSER: twill
+      PGPASSWORD: ci-only
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6.5.0
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - run: npm run db:migrate
+      - run: node scripts/create-app-role.ts
+      - run: npm run test:db
+        env:
+          PGUSER: twill_app

@@ -8,12 +8,10 @@ export async function GET(request: Request, { params }: RouteContext<"/photos/[i
   const data = await getPhoto(user.id, id, size);
   if (!data) return new Response("Not found", { status: 404 });
 
-  return new Response(new Uint8Array(data), {
-    headers: {
-      "Content-Type": "image/webp",
-      "X-Content-Type-Options": "nosniff",
-      // A photo never changes: replacing one makes a new id.
-      "Cache-Control": "private, max-age=31536000, immutable",
-    },
-  });
+  // The browser asks each time, so a cached photo is not shown after log out.
+  // A photo never changes (replacing one makes a new id), so the id works as the ETag.
+  const headers = { ETag: `"${id}-${size}"`, "Cache-Control": "private, no-cache" };
+  if (request.headers.get("If-None-Match") === headers.ETag) return new Response(null, { status: 304, headers });
+
+  return new Response(new Uint8Array(data), { headers: { ...headers, "Content-Type": "image/webp" } });
 }

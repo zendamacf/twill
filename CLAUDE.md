@@ -12,6 +12,7 @@ Use Node 26 or later (`nvm use`).
 - `npm run format`: apply Biome's safe fixes and formatting
 - `npm test`: run the unit tests (no database needed)
 - `npm run test:coverage`: run them with a coverage report in `coverage/`
+- `npm run test:db`: run the tests that need Postgres and the `PG*` variables (`*.db.test.ts`)
 - `npm run build`: production build
 - `npm run db:generate`: create a migration from `lib/schema.ts`
 - `npm run db:migrate`: apply migrations

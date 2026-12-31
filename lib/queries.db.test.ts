@@ -1,0 +1,100 @@
+// Runs against a real database: see "Test" in the README.
+import { randomUUID } from "node:crypto";
+import { inArray } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import { db } from "./db";
+import { getPhoto, getSavedChoices, insertItem, listItems, removeItem, updateItem } from "./queries";
+import { items, users } from "./schema";
+
+// Small limits, so that reaching them is quick.
+vi.mock("./quota", async (original) => ({
+  ...(await original<typeof import("./quota")>()),
+  MAX_ITEMS: 3,
+  MAX_PHOTO_STORAGE: 1000,
+}));
+
+const item = { brand: "A", style: "", category: "Tops", colour: "", size: "", fit: null, notes: "", bought_on: null };
+const photo = (bytes: number) => ({ image: Buffer.alloc(bytes), thumb: Buffer.alloc(1) });
+const created: string[] = [];
+
+async function newUser() {
+  const [{ id }] = await db
+    .insert(users)
+    .values({ email: `${randomUUID()}@example.com`, passwordHash: "x" })
+    .returning({ id: users.id });
+  created.push(id);
+  return id;
+}
+
+afterAll(async () => {
+  // Deleting a user deletes their items and photos.
+  await db.delete(users).where(inArray(users.id, created));
+  await db.$client.end();
+});
+
+describe("one user and another's item", () => {
+  let owner: string;
+  let other: string;
+  let id: string;
+  let photoId: string;
+
+  beforeAll(async () => {
+    owner = await newUser();
+    other = await newUser();
+    await insertItem(owner, item, [photo(10)]);
+    const [saved] = await listItems(owner);
+    id = saved.id;
+    photoId = saved.photos[0];
+  });
+
+  test("cannot read it", async () => {
+    expect(await listItems(other)).toEqual([]);
+    expect(await getSavedChoices(other, id)).toBeUndefined();
+    expect(await getPhoto(other, photoId, "image")).toBeNull();
+    expect(await getPhoto(other, photoId, "thumb")).toBeNull();
+  });
+
+  test("cannot change or delete it", async () => {
+    expect(await updateItem(other, id, { ...item, brand: "B" }, [])).toBe(false);
+    await removeItem(other, id);
+
+    expect(await listItems(owner)).toMatchObject([{ brand: "A", photos: [photoId] }]);
+  });
+
+  test("cannot take its photo", async () => {
+    await insertItem(other, item, [photoId]);
+
+    expect((await listItems(other))[0].photos).toEqual([]);
+    expect(await getPhoto(owner, photoId, "image")).not.toBeNull();
+  });
+});
+
+describe("limits", () => {
+  test("refuses photos past the storage limit, even from two saves at once", async () => {
+    const user = await newUser();
+
+    const results = await Promise.allSettled([
+      insertItem(user, item, [photo(700)]),
+      insertItem(user, item, [photo(700)]),
+    ]);
+
+    expect(results.map((result) => result.status).sort()).toEqual(["fulfilled", "rejected"]);
+    expect(await listItems(user)).toHaveLength(1);
+  });
+
+  test("still saves an edit that adds no photo", async () => {
+    const user = await newUser();
+    await insertItem(user, item, [photo(700)]);
+    const [saved] = await listItems(user);
+    await expect(updateItem(user, saved.id, item, [...saved.photos, photo(700)])).rejects.toThrow("storage is full");
+
+    expect(await updateItem(user, saved.id, { ...item, brand: "B" }, saved.photos)).toBe(true);
+  });
+
+  test("refuses items past the item limit", async () => {
+    const user = await newUser();
+    await db.insert(items).values([1, 2, 3].map(() => ({ ...item, userId: user })));
+
+    await expect(insertItem(user, item, [])).rejects.toThrow("up to 3 items");
+  });
+});
