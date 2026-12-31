@@ -1,5 +1,13 @@
 # twill
 
+## 1.2.0
+
+### Minor Changes
+
+- b45432d: Adding clothes is quicker: "Save and add another" starts the next item with the same brand and category, and the size starts as the one you last used in that category.
+- 518f3da: The brand field is now a dropdown of the brands you already have, which you can search or add to.
+- 3588099: Import clothes from a CSV file with the same columns as an export. Rows that are invalid or that you already have are skipped, and can be downloaded to correct.
+
 ## 1.1.0
 
 ### Minor Changes
