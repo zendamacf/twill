@@ -23,6 +23,8 @@ To count page views with [Umami](https://umami.is), set `UMAMI_WEBSITE_ID` to th
 
 Twill reports errors and performance traces from the server and the browser to the maintainer's [Sentry](https://sentry.io) project, including from the published Docker image. These can include page addresses with their searches, and error messages that quote data. To use your own project, change the DSN in `sentry.server.config.ts` and `instrumentation-client.ts`, and the `org` and `project` in `next.config.ts`, then build the image yourself.
 
+To install Twill as an app, open it in the browser and choose "Install" or "Add to Home Screen". This needs HTTPS. The app needs a connection to the server, and keeps nothing for use offline.
+
 Each user can keep up to 5000 items and 1 GB of photos.
 
 On a trusted home network without HTTPS, set `APP_PORT=3000` and `COOKIE_SECURE=false` instead of using a proxy. Passwords then travel unencrypted.

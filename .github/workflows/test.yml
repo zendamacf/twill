@@ -96,6 +96,10 @@ jobs:
       - name: Check the login page
         run: curl -sf http://localhost:3000/login | grep -q 'Log in to Twill'
 
+      # The server does not include the public folder by itself, so the image must copy it.
+      - name: Check the app icon
+        run: curl -sf -o /dev/null http://localhost:3000/icons/icon-512.png
+
       # The image library is native code, which a build can leave out without failing.
       - name: Check the image library
         run: |
