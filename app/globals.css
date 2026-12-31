@@ -9,7 +9,10 @@
   --label: light-dark(#1d3167, #c9d6ff);
   --label-ink: light-dark(#ffffff, #16213a);
   --small: light-dark(#a3341f, #ff9d89);
-  --large: light-dark(#12635c, #6fd3c8);
+  --denim: light-dark(#1d3167, #17244a);
+  --denim-rib: light-dark(#263c76, #1d2d5a);
+  --thread: #c9d6ff;
+  --focus: light-dark(#5b7be0, #8ea9ff);
 }
 
 * {
@@ -36,10 +39,11 @@ legend {
   padding: 0;
 }
 
-.page {
-  max-width: 40rem;
+.wrap {
+  width: 100%;
+  max-width: 90rem;
   margin: 0 auto;
-  padding: 1.25rem 1rem 3rem;
+  padding-inline: 1rem;
 }
 
 .top,
@@ -56,7 +60,8 @@ h1 {
 }
 
 .foot {
-  margin-top: 2.5rem;
+  flex-wrap: wrap;
+  padding-block: 2.5rem 3rem;
   color: var(--muted);
   font-size: 0.875rem;
   overflow-wrap: anywhere;
@@ -101,12 +106,16 @@ a {
   stroke-linejoin: bevel;
 }
 
-.top + h1 {
-  margin-top: 1.25rem;
+/* The weave is fixed to the window, so that it lines up across separate blocks. */
+.denim {
+  --focus: #ffffff;
+  background: repeating-linear-gradient(115deg, var(--denim) 0 4px, var(--denim-rib) 4px 7px) fixed;
+  color: #fff;
 }
 
-.auth .logo {
-  width: 9rem;
+.denim .logo {
+  --label: #ffffff;
+  --label-ink: #1d3167;
 }
 
 /* Controls. The 16px font size stops iOS from zooming in on focus. */
@@ -162,6 +171,19 @@ button:disabled {
   white-space: nowrap;
 }
 
+.light {
+  background: #fff;
+  color: #1d3167;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.primary:not(:focus-visible),
+.light:not(:focus-visible) {
+  outline: 1px dashed color-mix(in srgb, currentColor 55%, transparent);
+  outline-offset: -4px;
+}
+
 .secondary {
   border-color: var(--field-line);
 }
@@ -178,23 +200,72 @@ button:disabled {
 }
 
 :focus-visible {
-  outline: 3px solid light-dark(#5b7be0, #8ea9ff);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
-/* List */
+/* Catalog */
 
-.bar {
+.masthead {
+  padding-top: 0.5rem;
+}
+
+.masthead .top {
+  padding-block: 0.75rem 0.25rem;
+}
+
+.toolbar {
   position: sticky;
   top: 0;
   z-index: 1;
+  padding-block: 0.75rem;
+}
+
+/* A line of stitching along the bottom hem. */
+.toolbar::after {
+  content: "";
+  position: absolute;
+  inset: auto 0 0.3rem;
+  border-top: 1.5px dashed var(--thread);
+}
+
+.toolbar input {
+  max-width: 40rem;
+  border-color: transparent;
+  color: var(--ink);
+}
+
+.chips {
   display: flex;
   gap: 0.5rem;
-  padding: 0.75rem 0;
-  background: var(--ground);
+  overflow-x: auto;
+  padding: 0.75rem 0.3rem 0.3rem;
+  margin-inline: -0.3rem;
+  scrollbar-width: none;
+}
+
+.chips button {
+  flex: none;
+  border-color: var(--thread);
+  border-radius: 2rem;
+}
+
+/* A mouse can't swipe, so wrap where there is room. */
+@media (min-width: 40rem) {
+  .chips {
+    flex-wrap: wrap;
+  }
+}
+
+.chips button[aria-pressed="true"] {
+  background: #fff;
+  border-color: #fff;
+  color: #1d3167;
+  font-weight: 600;
 }
 
 .summary {
+  margin-top: 1rem;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -234,74 +305,78 @@ button:disabled {
 
 .group ul {
   list-style: none;
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 8px;
-}
-
-.group li + li {
-  border-top: 1px solid var(--line);
-}
-
-.item {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
-  width: 100%;
-  padding: 0.75rem;
-  text-align: left;
-}
-
-.cover {
-  flex: none;
-  width: 3.5rem;
-  height: 3.5rem;
-  object-fit: contain;
-  background: #fff;
-  border-radius: 4px;
-}
-
-.detail {
-  flex: 1;
   display: grid;
-  gap: 0.1rem;
-  min-width: 0;
+  grid-template-columns: repeat(auto-fill, minmax(9.5rem, 1fr));
+  gap: 1.25rem 1.1rem;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  padding: 0.4rem 0.4rem 0.75rem;
+  background: var(--surface);
+  border-color: var(--line);
+  border-radius: 8px;
+  text-align: left;
   overflow-wrap: anywhere;
+}
+
+/* Photos are stored on white. */
+.shot {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 5 / 6;
+  margin-bottom: 0.75rem;
+  background: #fff;
+  border-radius: 5px;
+}
+
+.shot img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: inherit;
+}
+
+.blank {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  padding: 0.5rem;
+  background: repeating-linear-gradient(115deg, var(--ground) 0 4px, var(--line) 4px 7px);
+  border-radius: inherit;
+  color: var(--ink);
+  font-size: 0.875rem;
+  text-align: center;
+}
+
+.style,
+.sub {
+  padding-inline: 0.3rem;
 }
 
 .style {
   font-weight: 600;
 }
 
-.meta {
-  display: flex;
-  flex-wrap: wrap;
-  column-gap: 0.75rem;
+.sub {
   color: var(--muted);
   font-size: 0.875rem;
 }
 
-.fit.small {
-  color: var(--small);
-  font-weight: 600;
-}
-
-.fit.large {
-  color: var(--large);
-  font-weight: 600;
-}
-
-.notes {
-  font-size: 0.9375rem;
-  white-space: pre-line;
-}
-
 /* The size looks like the woven label sewn inside a garment. */
 .label {
-  flex: none;
+  position: absolute;
+  right: -0.6rem;
+  bottom: -0.6rem;
   min-width: 3.25rem;
-  max-width: 45%;
+  max-width: 90%;
   padding: 0.45rem 0.7rem;
   background: var(--label);
   color: var(--label-ink);
@@ -404,7 +479,7 @@ fieldset {
 }
 
 .choices input:focus-visible + span {
-  outline: 3px solid light-dark(#5b7be0, #8ea9ff);
+  outline: 3px solid var(--focus);
   outline-offset: 2px;
 }
 
@@ -478,9 +553,32 @@ fieldset {
   margin-right: auto;
 }
 
+/* Log in and sign up */
+
 .auth {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1.75rem;
+  padding: 1.5rem 1rem;
+}
+
+.auth .logo {
+  width: 14rem;
+}
+
+.auth-card {
+  --focus: light-dark(#5b7be0, #8ea9ff);
+  width: 100%;
   max-width: 24rem;
   display: grid;
-  gap: 1.25rem;
-  padding-top: 12vh;
+  gap: 1rem;
+  padding: 2rem 1.5rem;
+  background: var(--surface);
+  color: var(--ink);
+  border-radius: 10px;
+  outline: 1.5px dashed var(--field-line);
+  outline-offset: -8px;
 }
