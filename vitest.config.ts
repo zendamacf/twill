@@ -22,6 +22,8 @@ export default defineConfig({
       provider: "v8",
       // Lists every source file, so that untested ones show as 0% instead of being left out.
       include: ["{app,lib,scripts}/**/*.{ts,tsx}", "proxy.ts"],
+      // Each run would count the test files of the other as source files.
+      exclude: ["**/*.test.{ts,tsx}"],
       reporter: ["text", "html", "lcov"],
     },
   },
