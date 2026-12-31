@@ -3,7 +3,16 @@ import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
 import { db } from "./db";
-import { getPhoto, getSavedChoices, insertItem, listItems, removeItem, updateItem } from "./queries";
+import {
+  getItem,
+  getPhoto,
+  getSavedChoices,
+  insertItem,
+  listBrands,
+  listItems,
+  removeItem,
+  updateItem,
+} from "./queries";
 import { items, users } from "./schema";
 
 // Small limits, so that reaching them is quick.
@@ -49,6 +58,9 @@ describe("one user and another's item", () => {
 
   test("cannot read it", async () => {
     expect(await listItems(other)).toEqual([]);
+    expect(await getItem(other, id)).toBeNull();
+    expect(await listBrands(other)).toEqual([]);
+    expect(await getItem(owner, id)).toMatchObject({ id, photos: [photoId] });
     expect(await getSavedChoices(other, id)).toBeUndefined();
     expect(await getPhoto(other, photoId, "image")).toBeNull();
     expect(await getPhoto(other, photoId, "thumb")).toBeNull();

@@ -14,19 +14,21 @@ type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 // Every query here filters by userId. Keep it that way: it is what keeps accounts private.
 const ownItem = (userId: string, id: string) => and(eq(items.userId, userId), sql`${items.id}::text = ${id}`);
 
+const itemColumns = {
+  id: items.id,
+  brand: items.brand,
+  style: items.style,
+  category: items.category,
+  colour: items.colour,
+  size: items.size,
+  fit: items.fit,
+  notes: items.notes,
+  bought_on: items.bought_on,
+};
+
 export async function listItems(userId: string): Promise<Item[]> {
   const rows = await db
-    .select({
-      id: items.id,
-      brand: items.brand,
-      style: items.style,
-      category: items.category,
-      colour: items.colour,
-      size: items.size,
-      fit: items.fit,
-      notes: items.notes,
-      bought_on: items.bought_on,
-    })
+    .select(itemColumns)
     .from(items)
     .where(eq(items.userId, userId))
     .orderBy(
@@ -45,6 +47,28 @@ export async function listItems(userId: string): Promise<Item[]> {
   const byItem = Map.groupBy(photos, (photo) => photo.itemId);
 
   return rows.map((row) => ({ ...row, photos: byItem.get(row.id)?.map((photo) => photo.id) ?? [] }));
+}
+
+export async function getItem(userId: string, id: string): Promise<Item | null> {
+  const [row] = await db.select(itemColumns).from(items).where(ownItem(userId, id));
+  if (!row) return null;
+  const photos = await db
+    .select({ id: itemPhotos.id })
+    .from(itemPhotos)
+    .innerJoin(items, eq(items.id, itemPhotos.itemId))
+    .where(and(eq(items.userId, userId), eq(itemPhotos.itemId, row.id)))
+    .orderBy(itemPhotos.position);
+  return { ...row, photos: photos.map((photo) => photo.id) };
+}
+
+/** Each brand the user has, to suggest while typing. */
+export async function listBrands(userId: string) {
+  const rows = await db
+    .selectDistinct({ brand: items.brand })
+    .from(items)
+    .where(eq(items.userId, userId))
+    .orderBy(items.brand);
+  return rows.map((row) => row.brand);
 }
 
 /** The values an edit may keep even if they are no longer offered. */

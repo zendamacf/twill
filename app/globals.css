@@ -144,13 +144,22 @@ textarea {
   opacity: 1;
 }
 
-button {
+button,
+.button {
   min-height: 2.75rem;
   padding: 0 1rem;
   border: 1px solid transparent;
   border-radius: 6px;
   background: none;
   cursor: pointer;
+}
+
+/* Links that look like buttons. */
+.button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  text-decoration: none;
 }
 
 button:disabled {
@@ -313,15 +322,15 @@ button:disabled {
 }
 
 .card {
+  border: 1px solid var(--line);
+  text-decoration: none;
   display: flex;
   flex-direction: column;
   width: 100%;
   height: 100%;
   padding: 0.4rem 0.4rem 0.75rem;
   background: var(--surface);
-  border-color: var(--line);
   border-radius: 8px;
-  text-align: left;
   overflow-wrap: anywhere;
 }
 
@@ -492,18 +501,139 @@ button:disabled {
 
 /* Forms */
 
-dialog {
-  width: min(30rem, calc(100vw - 1.5rem));
-  max-height: calc(100dvh - 1.5rem);
-  padding: 1.25rem;
-  color: var(--ink);
-  background: var(--surface);
-  border: 1px solid var(--line);
-  border-radius: 10px;
+.item-page {
+  max-width: 34rem;
+  margin-inline: auto;
+  padding: 1.25rem 1rem 0;
 }
 
-dialog::backdrop {
-  background: rgb(10 15 28 / 0.55);
+/* Only the Save bar stays put here, which leaves a phone more room for the form. */
+.item-header {
+  position: relative;
+}
+
+.item-columns {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+
+/* A line of stitching between the parts of the form. */
+.part {
+  display: grid;
+  gap: 0.9rem;
+  margin-bottom: 1.5rem;
+  padding-top: 1.25rem;
+  border-top: 1.5px dashed var(--field-line);
+}
+
+.part h2 {
+  font-size: 1.2rem;
+}
+
+@media (min-width: 52rem) {
+  .item-page {
+    max-width: 60rem;
+  }
+
+  .item-columns {
+    grid-template-columns: minmax(0, 5fr) minmax(0, 6fr);
+    gap: 2.5rem;
+  }
+
+  .part:first-child {
+    padding-top: 0;
+    border-top: 0;
+  }
+}
+
+/* Swatches of fabric, cut with pinking shears. */
+.swatches {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 0.25rem;
+  max-width: 24rem;
+  margin-top: 0.3rem;
+}
+
+.swatches label {
+  position: relative;
+  display: grid;
+  place-items: center;
+}
+
+.swatches input {
+  position: absolute;
+  inset: 0;
+  margin: 0;
+  opacity: 0;
+  cursor: pointer;
+}
+
+/* The shadow keeps black, navy and white visible against either ground. It follows the cut edge. */
+.ring {
+  display: grid;
+  place-items: center;
+  width: min(100%, 2.75rem);
+  aspect-ratio: 1;
+  border: 2px solid transparent;
+  border-radius: 6px;
+  filter: drop-shadow(0 0 1px var(--field-line));
+  pointer-events: none;
+}
+
+.swatches input:checked + .ring {
+  border-color: var(--ink);
+}
+
+.swatches input:focus-visible + .ring {
+  outline: 3px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.swatch {
+  width: 2rem;
+  height: 2rem;
+  clip-path: polygon(
+    0 0,
+    12.5% 8%,
+    25% 0,
+    37.5% 8%,
+    50% 0,
+    62.5% 8%,
+    75% 0,
+    87.5% 8%,
+    100% 0,
+    92% 12.5%,
+    100% 25%,
+    92% 37.5%,
+    100% 50%,
+    92% 62.5%,
+    100% 75%,
+    92% 87.5%,
+    100% 100%,
+    87.5% 92%,
+    75% 100%,
+    62.5% 92%,
+    50% 100%,
+    37.5% 92%,
+    25% 100%,
+    12.5% 92%,
+    0 100%,
+    8% 87.5%,
+    0 75%,
+    8% 62.5%,
+    0 50%,
+    8% 37.5%,
+    0 25%,
+    8% 12.5%
+  );
+}
+
+/* Not set, or a colour from before these were a list: a swatch struck through. */
+.unknown {
+  background: linear-gradient(135deg, var(--surface) 45%, var(--muted) 45% 55%, var(--surface) 55%);
 }
 
 .fields {
@@ -628,6 +758,59 @@ fieldset {
   min-height: 2rem;
 }
 
+.frame {
+  position: relative;
+  display: block;
+  width: 100%;
+}
+
+.frame .label {
+  right: -0.4rem;
+}
+
+/* The cover is shown as large as the space allows, in the shape of its catalog card. */
+.kept .tile:first-child {
+  grid-column: 1 / -1;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  justify-items: start;
+}
+
+.kept .tile:first-child .frame {
+  grid-column: 1 / -1;
+  margin-bottom: 0.6rem;
+}
+
+.kept .tile:first-child img {
+  aspect-ratio: 5 / 6;
+  max-height: 60dvh;
+}
+
+.dropzone {
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 0.5rem;
+  width: 100%;
+  aspect-ratio: 2 / 1;
+  border: 1.5px dashed var(--field-line);
+  background: repeating-linear-gradient(115deg, transparent 0 4px, var(--line) 4px 7px);
+  font-weight: 600;
+}
+
+.dropzone-text {
+  padding: 0.2rem 0.6rem;
+  background: var(--ground);
+  border-radius: 4px;
+}
+
+@media (min-width: 52rem) {
+  .dropzone {
+    aspect-ratio: 5 / 6;
+    max-height: 60dvh;
+  }
+}
+
 .candidate {
   width: 100%;
   padding: 0;
@@ -643,14 +826,33 @@ fieldset {
   gap: 0.5rem;
 }
 
+/* Stays within reach at the bottom of a long form. */
 .buttons {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
   display: flex;
+  flex-wrap: wrap;
   justify-content: flex-end;
   gap: 0.5rem;
+  padding-block: 0.75rem max(0.75rem, env(safe-area-inset-bottom));
+  background: var(--ground);
+  border-top: 1px solid var(--line);
 }
 
-.buttons .danger {
-  margin-right: auto;
+.buttons .error {
+  flex-basis: 100%;
+}
+
+/* A thumb-sized Save on phones. */
+@media (width < 40rem) {
+  .buttons .primary {
+    flex: 1;
+  }
+}
+
+.delete {
+  justify-self: start;
 }
 
 /* Log in and sign up */

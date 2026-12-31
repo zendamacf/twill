@@ -1,26 +1,13 @@
 "use client";
 
 import { Search } from "lucide-react";
-import { type FormEvent, useRef, useState, useTransition } from "react";
-import {
-  CATEGORIES,
-  COLOURS,
-  FITS,
-  type Item,
-  isSize,
-  LENGTHS,
-  matches,
-  sizesFor,
-  splitSize,
-  takesLength,
-  toColour,
-} from "@/lib/items";
+import Link from "next/link";
+import { useSearchParams } from "next/navigation";
+import { useLayoutEffect, useRef, useState } from "react";
+import { CATEGORIES, type Item, matches } from "@/lib/items";
 import { AccountMenu } from "./account-menu";
-import { deleteItem, saveItem } from "./actions";
+import { rememberScroll, restoreScroll } from "./items/history";
 import { Logo } from "./logo";
-import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
-
-type Editing = { item: Item | null; brand: string; category: string };
 
 const VIEWS = { category: "Category", brand: "Brand" } as const;
 
@@ -42,21 +29,47 @@ function sections(items: Item[], view: View) {
   });
 }
 
+// Kept in the URL, so that coming back from an item shows the catalog as it was.
+function remember(view: View, query: string) {
+  const params = new URLSearchParams();
+  if (view !== "category") params.set("view", view);
+  if (query) params.set("q", query);
+  window.history.replaceState(null, "", params.size ? `?${params}` : "/");
+}
+
 export function Catalog({ items, email }: { items: Item[]; email: string }) {
-  const [query, setQuery] = useState("");
-  const [searching, setSearching] = useState(false);
+  const params = useSearchParams();
+  const [query, setQuery] = useState(() => params.get("q") ?? "");
+  const [searching, setSearching] = useState(() => params.has("q"));
+  const [view, setView] = useState<View>(() => (params.get("view") === "brand" ? "brand" : "category"));
+  // Only the button moves focus to the field, so that coming back doesn't raise a phone's keyboard.
+  const [focusSearch, setFocusSearch] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
-  const [view, setView] = useState<View>("category");
-  const [editing, setEditing] = useState<Editing | null>(null);
+
+  useLayoutEffect(restoreScroll, []);
 
   const search = query.trim();
   const found = search ? items.filter((item) => matches(item, search)) : items;
-  const add = (brand = "") => setEditing({ item: null, brand, category: CATEGORIES[0] });
+
+  function changeQuery(next: string) {
+    setQuery(next);
+    remember(view, next);
+  }
+
+  function changeView(next: View) {
+    setView(next);
+    remember(next, query);
+  }
+
+  function openSearch() {
+    setSearching(true);
+    setFocusSearch(true);
+  }
 
   // Closing clears the search, so that nothing stays filtered out of sight.
   function closeSearch() {
     setSearching(false);
-    setQuery("");
+    changeQuery("");
   }
 
   return (
@@ -66,12 +79,12 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
           <Logo />
           {searching && (
             <input
-              ref={focus}
+              ref={focusSearch ? focus : undefined}
               type="search"
               aria-label="Search your clothes"
               placeholder="Search clothes"
               value={query}
-              onChange={(event) => setQuery(event.target.value)}
+              onChange={(event) => changeQuery(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
                   event.preventDefault();
@@ -88,13 +101,13 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
               className="icon-button"
               aria-label="Search"
               aria-expanded={searching}
-              onClick={() => (searching ? closeSearch() : setSearching(true))}
+              onClick={() => (searching ? closeSearch() : openSearch())}
             >
               <Search aria-hidden="true" />
             </button>
-            <button type="button" className="light" onClick={() => add()}>
+            <Link className="button light" href="/items/new" onNavigate={rememberScroll}>
               Add item
-            </button>
+            </Link>
             <AccountMenu email={email} canExport={items.length > 0} />
           </div>
         </div>
@@ -114,7 +127,12 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
               <div className="choices">
                 {Object.entries(VIEWS).map(([value, name]) => (
                   <label key={value}>
-                    <input type="radio" name="view" checked={view === value} onChange={() => setView(value as View)} />
+                    <input
+                      type="radio"
+                      name="view"
+                      checked={view === value}
+                      onChange={() => changeView(value as View)}
+                    />
                     <span>{name}</span>
                   </label>
                 ))}
@@ -127,9 +145,9 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
           <div className="empty">
             <p>{search ? `Nothing matches “${search}”.` : "Add the first piece of clothing you own."}</p>
             {search && (
-              <button type="button" className="link" onClick={() => add(search)}>
+              <Link href={`/items/new?brand=${encodeURIComponent(search)}`} onNavigate={rememberScroll}>
                 Add “{search}”
-              </button>
+              </Link>
             )}
           </div>
         )}
@@ -140,35 +158,23 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
             <ul>
               {section.items.map((item) => (
                 <li key={item.id}>
-                  <ItemCard
-                    item={item}
-                    view={view}
-                    onOpen={() => setEditing({ item, brand: item.brand, category: item.category })}
-                  />
+                  <ItemCard item={item} view={view} />
                 </li>
               ))}
             </ul>
           </section>
         ))}
       </div>
-
-      {editing && (
-        <ItemDialog
-          editing={editing}
-          brands={[...new Set(items.map((item) => item.brand))]}
-          onClose={() => setEditing(null)}
-        />
-      )}
     </>
   );
 }
 
-function ItemCard({ item, view, onOpen }: { item: Item; view: View; onOpen: () => void }) {
+function ItemCard({ item, view }: { item: Item; view: View }) {
   const title = view === "category" ? item.brand : item.style || item.category;
   const subtitle = view === "category" ? item.style : item.style && item.category;
 
   return (
-    <button type="button" className="card" onClick={onOpen}>
+    <Link className="card" href={`/items/${item.id}`} onNavigate={rememberScroll}>
       <span className="shot">
         {item.photos[0] ? (
           // biome-ignore lint/performance/noImgElement: the image optimizer can't send the session cookie.
@@ -187,195 +193,6 @@ function ItemCard({ item, view, onOpen }: { item: Item; view: View; onOpen: () =
       </span>
       <span className="style">{title}</span>
       {subtitle && <span className="sub">{subtitle}</span>}
-    </button>
-  );
-}
-
-function ItemDialog({
-  editing: { item, brand, category: initialCategory },
-  brands,
-  onClose,
-}: {
-  editing: Editing;
-  brands: string[];
-  onClose: () => void;
-}) {
-  const [error, setError] = useState("");
-  const [category, setCategory] = useState(initialCategory);
-  const [savedSize, savedLength] = splitSize(item?.size ?? "");
-  const [size, setSize] = useState(savedSize);
-  const [length, setLength] = useState(savedLength);
-  const [pending, startTransition] = useTransition();
-  const opened = useRef(false);
-  const formRef = useRef<HTMLFormElement>(null);
-  const [photos, setPhotos] = useState<FormPhoto[]>(() => item?.photos.map(savedPhoto) ?? []);
-  const [loadingPhotos, setLoadingPhotos] = useState(false);
-
-  // Fills in what the shop page says, without replacing anything already typed.
-  function fill(details: { brand: string; name: string; colour: string }) {
-    const values = { brand: details.brand, style: details.name, colour: toColour(details.colour) };
-    for (const [name, value] of Object.entries(values)) {
-      const input = formRef.current?.elements.namedItem(name);
-      const fillable = input instanceof HTMLInputElement || input instanceof HTMLSelectElement;
-      if (fillable && value && !input.value.trim()) input.value = value;
-    }
-  }
-
-  // Sizes differ between categories, so drop one that the new category doesn't offer.
-  function changeCategory(next: string) {
-    setCategory(next);
-    if (size !== savedSize && !isSize(next, size)) setSize("");
-  }
-
-  // A value saved before these were lists stays selectable, so that editing doesn't lose it.
-  const oldColour = item?.colour && !(COLOURS as readonly string[]).includes(item.colour) ? item.colour : "";
-  const oldSize = savedSize && !isSize(category, savedSize) ? savedSize : "";
-
-  function open(dialog: HTMLDialogElement | null) {
-    if (dialog && !opened.current) {
-      opened.current = true;
-      dialog.showModal();
-    }
-  }
-
-  // biome-ignore lint/suspicious/noConfusingVoidType: deleteItem resolves to void, which `undefined` does not accept.
-  function run(action: () => Promise<{ error?: string } | void>) {
-    setError("");
-    startTransition(async () => {
-      try {
-        const result = await action();
-        if (result?.error) setError(result.error);
-        else onClose();
-      } catch {
-        setError("That didn't save. Check your connection and try again.");
-      }
-    });
-  }
-
-  function submit(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (loadingPhotos) return;
-    const form = new FormData(event.currentTarget);
-    for (const photo of photos) form.append("photo", photo.file ?? photo.id);
-    run(() => saveItem(item?.id ?? null, form));
-  }
-
-  return (
-    <dialog ref={open} onClose={onClose} aria-labelledby="dialog-title">
-      <form ref={formRef} onSubmit={submit} className="fields">
-        <h2 id="dialog-title">{item ? "Edit item" : "Add item"}</h2>
-        <PhotoField
-          photos={photos}
-          setPhotos={setPhotos}
-          busy={loadingPhotos}
-          setBusy={setLoadingPhotos}
-          onDetails={fill}
-        />
-        <label>
-          Brand
-          <input name="brand" defaultValue={brand} list="brands" maxLength={80} required autoComplete="off" />
-        </label>
-        <datalist id="brands">
-          {brands.map((name) => (
-            <option key={name} value={name} />
-          ))}
-        </datalist>
-        <label>
-          Item name <small>optional</small>
-          <input name="style" defaultValue={item?.style} maxLength={120} autoComplete="off" />
-        </label>
-        <label>
-          Category
-          <select name="category" value={category} onChange={(event) => changeCategory(event.target.value)}>
-            {CATEGORIES.map((name) => (
-              <option key={name}>{name}</option>
-            ))}
-          </select>
-        </label>
-        <div className="pair">
-          <label>
-            Colour <small>optional</small>
-            <select name="colour" defaultValue={item?.colour ?? ""}>
-              <option value="">Not set</option>
-              {oldColour && <option>{oldColour}</option>}
-              {COLOURS.map((name) => (
-                <option key={name}>{name}</option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Size <small>optional</small>
-            <select name="size" value={size} onChange={(event) => setSize(event.target.value)}>
-              <option value="">Not set</option>
-              {oldSize && <option>{oldSize}</option>}
-              {sizesFor(category).map((group) => (
-                <optgroup key={group.label} label={group.label}>
-                  {group.sizes.map((name) => (
-                    <option key={name}>{name}</option>
-                  ))}
-                </optgroup>
-              ))}
-            </select>
-          </label>
-          {takesLength(category, size) && (
-            <label>
-              Length <small>optional</small>
-              <select name="length" value={length} onChange={(event) => setLength(event.target.value)}>
-                <option value="">Not set</option>
-                {LENGTHS.map((name) => (
-                  <option key={name}>{name}</option>
-                ))}
-              </select>
-            </label>
-          )}
-        </div>
-        <fieldset>
-          <legend>
-            Fit <small>optional</small>
-          </legend>
-          <div className="choices">
-            {[["", "Not set"], ...Object.entries(FITS)].map(([value, name]) => (
-              <label key={value}>
-                <input type="radio" name="fit" value={value} defaultChecked={(item?.fit ?? "") === value} />
-                <span>{name}</span>
-              </label>
-            ))}
-          </div>
-        </fieldset>
-        <label>
-          Notes <small>optional</small>
-          <textarea name="notes" defaultValue={item?.notes} rows={3} maxLength={1000} />
-        </label>
-        <label>
-          Bought on <small>optional</small>
-          <input type="date" name="bought_on" defaultValue={item?.bought_on ?? ""} />
-        </label>
-        {error && (
-          <p className="error" role="alert">
-            {error}
-          </p>
-        )}
-        <div className="buttons">
-          {item && (
-            <button
-              type="button"
-              className="link danger"
-              disabled={pending}
-              onClick={() => {
-                if (confirm("Delete this item?")) run(() => deleteItem(item.id));
-              }}
-            >
-              Delete
-            </button>
-          )}
-          <button type="button" className="secondary" onClick={onClose}>
-            Cancel
-          </button>
-          <button type="submit" className="primary" disabled={pending || loadingPhotos}>
-            {pending ? "Saving…" : "Save"}
-          </button>
-        </div>
-      </form>
-    </dialog>
+    </Link>
   );
 }

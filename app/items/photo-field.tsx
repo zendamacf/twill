@@ -1,9 +1,10 @@
 "use client";
 
+import { ImagePlus } from "lucide-react";
 import { type Dispatch, type KeyboardEvent, type SetStateAction, useEffect, useRef, useState } from "react";
 import { MAX_PHOTOS, PHOTO_EDGE } from "@/lib/items";
 import type { ProductPage } from "@/lib/product-page";
-import { fetchPhoto, findPhotos } from "./actions";
+import { fetchPhoto, findPhotos } from "../actions";
 
 /** A saved photo has an id; a new one has a file. */
 export type FormPhoto = { src: string } & ({ id: string; file?: never } | { id?: never; file: File });
@@ -37,12 +38,15 @@ export function PhotoField({
   busy,
   setBusy,
   onDetails,
+  size,
 }: {
   photos: FormPhoto[];
   setPhotos: Dispatch<SetStateAction<FormPhoto[]>>;
   busy: boolean;
   setBusy: (busy: boolean) => void;
   onDetails: (details: ProductPage) => void;
+  /** Shown sewn onto the cover, as in the catalog. */
+  size: string;
 }) {
   const [link, setLink] = useState("");
   const [found, setFound] = useState<string[]>([]);
@@ -142,11 +146,19 @@ export function PhotoField({
       </legend>
 
       {photos.length > 0 && (
-        <ul className="photo-grid">
+        <ul className="photo-grid kept">
           {photos.map((photo, index) => (
             <li key={photo.src} className="tile">
-              {/* biome-ignore lint/performance/noImgElement: these need the session cookie or are local. */}
-              <img src={photo.src} alt={`Number ${index + 1}`} />
+              <span className="frame">
+                {/* biome-ignore lint/performance/noImgElement: these need the session cookie or are local. */}
+                <img src={photo.src} alt={`Number ${index + 1}`} />
+                {index === 0 && size && (
+                  <span className="label">
+                    <span className="hidden">Size </span>
+                    {size}
+                  </span>
+                )}
+              </span>
               {index === 0 ? (
                 <small>Cover</small>
               ) : (
@@ -168,9 +180,16 @@ export function PhotoField({
 
       {room > 0 && (
         <>
-          <button type="button" className="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
-            Upload photos
-          </button>
+          {photos.length === 0 ? (
+            <button type="button" className="dropzone" disabled={busy} onClick={() => fileInput.current?.click()}>
+              <ImagePlus aria-hidden="true" />
+              <span className="dropzone-text">Upload photos</span>
+            </button>
+          ) : (
+            <button type="button" className="secondary" disabled={busy} onClick={() => fileInput.current?.click()}>
+              Upload more
+            </button>
+          )}
           <input
             ref={fileInput}
             type="file"

@@ -1,0 +1,21 @@
+import type { Metadata } from "next";
+import { notFound } from "next/navigation";
+import { getItem, listBrands } from "@/lib/queries";
+import { requireUser } from "@/lib/session";
+import { ItemForm } from "../item-form";
+import { ItemPage } from "../item-page";
+
+export const metadata: Metadata = { title: "Edit item · Twill" };
+
+export default async function EditItem({ params }: { params: Promise<{ id: string }> }) {
+  const user = await requireUser();
+  const item = await getItem(user.id, (await params).id);
+  if (!item) notFound();
+
+  return (
+    <ItemPage>
+      {/* The key starts the form afresh for each item. */}
+      <ItemForm key={item.id} item={item} brands={await listBrands(user.id)} />
+    </ItemPage>
+  );
+}
