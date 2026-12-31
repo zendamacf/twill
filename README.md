@@ -102,3 +102,7 @@ Give a user a new random password (the app does not send email):
 ```sh
 docker compose exec app node scripts/reset-password.ts person@example.com
 ```
+
+## Licence
+
+Twill is available under the [MIT License](LICENSE).
