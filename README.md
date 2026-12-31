@@ -1,5 +1,7 @@
 # Twill
 
+[![Coverage](https://codecov.io/gh/zendamacf/twill/graph/badge.svg)](https://codecov.io/gh/zendamacf/twill)
+
 A catalog of the clothes you own. Add items with up to six photos each, uploaded or copied from a product page. Browse them by category or brand, search, and export to CSV. Each user has a private account.
 
 Built with Next.js, TypeScript, Postgres and Docker Compose.
@@ -47,7 +49,7 @@ npm run test:watch     # run them again as files change
 npm run test:coverage  # also report coverage
 ```
 
-These tests need no database or network. Test files sit next to the code they cover, as `*.test.ts`. The coverage report prints in the terminal, and `coverage/index.html` shows it line by line. CI runs the same command.
+These tests need no database or network. Test files sit next to the code they cover, as `*.test.ts`. The coverage report prints in the terminal, and `coverage/index.html` shows it line by line. CI runs the same command and sends the report to [Codecov](https://codecov.io/gh/zendamacf/twill), which the badge at the top shows.
 
 `npm run test:db` checks against a real database that one account cannot reach another's data. It reads the `PG*` variables, needs the migrations applied, and deletes the users it creates:
 
