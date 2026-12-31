@@ -13,36 +13,19 @@ services:
       interval: 5s
       retries: 10
 
-  # Applies new database migrations and sets up the app's database role, then exits.
-  # The app starts after it succeeds.
-  migrate:
-    build:
-      context: .
-      target: build
-    command: sh -c "npm run db:migrate && node scripts/create-app-role.ts"
-    depends_on:
-      db:
-        condition: service_healthy
-    environment:
-      PGHOST: db
-      PGUSER: twill
-      PGDATABASE: twill
-      PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
-      APP_DB_PASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
-
   app:
     build: .
     restart: unless-stopped
     depends_on:
       db:
         condition: service_healthy
-      migrate:
-        condition: service_completed_successfully
+    # At start, the app applies migrations as the owner, then runs as twill_app.
     environment:
       PGHOST: db
       PGUSER: twill_app
       PGDATABASE: twill
       PGPASSWORD: ${APP_DB_PASSWORD:?Set APP_DB_PASSWORD in .env}
+      DB_OWNER_PASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       ALLOW_SIGNUPS: ${ALLOW_SIGNUPS:-false}
     ports:

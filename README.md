@@ -15,7 +15,7 @@ Point your HTTPS reverse proxy at `127.0.0.1:3000`, passing the original `Host` 
 
 Login and sign-up are rate-limited by client address, taken from the last entry of `X-Forwarded-For`. Have the proxy set it (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), or all users share one limit. With several proxies in a row, the last one must pass on the client's address. Without a proxy, a client can forge the header and get around the limits.
 
-The app connects to Postgres as `twill_app`, which can read and write rows but not change the database. Migrations run as the owner, `twill`.
+The app connects to Postgres as `twill_app`, which can read and write rows but not change the database. Each time it starts, it first applies migrations as the owner, `twill`, and removes the owner's password from the server's environment.
 
 Each user can keep up to 5000 items and 1 GB of photos.
 
