@@ -47,6 +47,15 @@ The tests need no database or network. Test files sit next to the code they cove
 
 To release, run `npm run changeset:version`. It moves those descriptions into `CHANGELOG.md`, deletes the files and updates the version. Commit the result. Nothing is published to npm.
 
+Then tag that commit with the new version and push the tag:
+
+```sh
+git tag v1.2.3
+git push origin v1.2.3
+```
+
+GitHub Actions builds the Docker image and publishes it to `ghcr.io/zendamacf/twill`, tagged `v1.2.3` and `latest`. A pre-release tag such as `v1.2.3-rc.1` leaves `latest` alone.
+
 ## Maintain
 
 Back up the database, which includes the photos, so the file grows as you add them:
