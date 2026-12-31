@@ -31,6 +31,12 @@ npm run dev
 
 A pre-commit hook runs Biome on staged files. `npm install` sets it up. Run `npm run format` to fix what Biome can.
 
+## Release
+
+[Changesets](https://changesets.dev) builds `CHANGELOG.md` and sets the version number. With each change that users or whoever runs the server will notice, run `npm run changeset`, pick the bump, describe the change, and commit the file it writes to `.changeset/` along with the code.
+
+To release, run `npm run changeset:version`. It moves those descriptions into `CHANGELOG.md`, deletes the files and updates the version. Commit the result. Nothing is published to npm.
+
 ## Maintain
 
 Back up the database, which includes the photos, so the file grows as you add them:

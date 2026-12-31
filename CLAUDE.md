@@ -13,6 +13,8 @@ Use Node 26 or later (`nvm use`).
 - `npm run build`: production build
 - `npm run db:generate`: create a migration from `lib/schema.ts`
 - `npm run db:migrate`: apply migrations
+- `npm run changeset`: describe a change for the changelog (interactive)
+- `npm run changeset:version`: update `CHANGELOG.md` and the version from the pending changesets
 
 ## Conventions
 
@@ -20,6 +22,7 @@ Use Node 26 or later (`nvm use`).
 - Every item query filters by `userId`. This keeps accounts private.
 - `lib/schema.ts` and `lib/password.ts` are loaded directly by Node in scripts: import only from packages, and use no TypeScript that needs compiling.
 - Read each generated migration before committing it, and never edit one that has already run.
+- Add a changeset in `.changeset/` for each change that users or server operators will notice. Don't edit `CHANGELOG.md` by hand.
 
 ## Commits
 
