@@ -21,9 +21,7 @@ body {
   background: var(--ground);
   color: var(--ink);
   font:
-    16px / 1.45 "Avenir Next",
-    Avenir,
-    "Segoe UI",
+    1.0625rem / 1.45 var(--font-jost),
     system-ui,
     sans-serif;
 }
@@ -67,6 +65,48 @@ h1 {
 a {
   color: inherit;
   text-underline-offset: 0.2em;
+}
+
+/* Logo */
+
+.logo {
+  display: block;
+  flex: none;
+  width: 6.5rem;
+  aspect-ratio: 132 / 64;
+}
+
+.logo-label,
+.logo-dot {
+  fill: var(--label);
+}
+
+.logo-dot {
+  fill: var(--label-ink);
+}
+
+.logo-stitch,
+.logo-word {
+  fill: none;
+  stroke: var(--label-ink);
+}
+
+.logo-stitch {
+  stroke-width: 1.5;
+  stroke-dasharray: 4 3;
+}
+
+.logo-word {
+  stroke-width: 6;
+  stroke-linejoin: bevel;
+}
+
+.top + h1 {
+  margin-top: 1.25rem;
+}
+
+.auth .logo {
+  width: 9rem;
 }
 
 /* Controls. The 16px font size stops iOS from zooming in on focus. */

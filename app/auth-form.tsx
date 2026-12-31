@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useActionState } from "react";
 import { logIn, signUp } from "./actions";
+import { Logo } from "./logo";
 
 export function AuthForm({ mode, showSignUp = true }: { mode: "login" | "signup"; showSignUp?: boolean }) {
   const isLogin = mode === "login";
@@ -10,6 +11,7 @@ export function AuthForm({ mode, showSignUp = true }: { mode: "login" | "signup"
 
   return (
     <main className="page auth">
+      <Logo />
       <h1>{isLogin ? "Log in to Twill" : "Create your Twill account"}</h1>
       <form action={action} className="fields">
         <label>
