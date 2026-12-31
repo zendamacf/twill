@@ -283,15 +283,41 @@ button:disabled {
 .summary {
   margin-top: 1rem;
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 1rem;
+  gap: 0.75rem 1rem;
   color: var(--muted);
   font-size: 0.875rem;
 }
 
+.summary p {
+  flex: 1;
+}
+
 .summary label {
   position: relative;
+}
+
+.filter-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  color: var(--ink);
+}
+
+.filter-button svg {
+  width: 1.125rem;
+  height: 1.125rem;
+}
+
+.filters {
+  grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+  align-items: end;
+  margin-top: 0.75rem;
+  padding: 1rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
 }
 
 .hidden {
@@ -729,7 +755,7 @@ fieldset {
 }
 
 .summary .choices {
-  grid-template-columns: repeat(2, 6rem);
+  grid-template-columns: repeat(3, minmax(0, 6rem));
   margin-top: 0;
   color: var(--ink);
 }

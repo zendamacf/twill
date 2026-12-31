@@ -91,6 +91,11 @@ export function sizesFor(category: string): SizeGroup[] {
   return Object.hasOwn(SIZES, category) ? SIZES[category as keyof typeof SIZES] : [];
 }
 
+/** Every listed size once, from small to large within each system. */
+export const ALL_SIZES = [
+  ...new Set([LETTERS, NUMBERS, WAIST, ONE_SIZE, ...SIZES.Shoes].flatMap((group) => group.sizes)),
+];
+
 export const LENGTHS = range(26, 38).map((length) => `L${length}`);
 
 /** Whether a length can be added to this size, as with jeans sold by waist and leg. */
@@ -151,7 +156,7 @@ export const PHOTO_EDGE = 800;
 
 export const LIMITS = { brand: 80, style: 120, notes: 1000 };
 
-function isDate(value: string) {
+export function isDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "1900") return false;
   const date = new Date(`${value}T00:00:00Z`);
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);

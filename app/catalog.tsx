@@ -1,6 +1,6 @@
 "use client";
 
-import { Search } from "lucide-react";
+import { Search, SlidersHorizontal } from "lucide-react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -13,7 +13,9 @@ import {
   VIEWS,
   type View,
 } from "@/lib/catalog";
+import { countFilters, type FilterOptions, type Filters, NO_FILTERS } from "@/lib/filters";
 import { AccountMenu } from "./account-menu";
+import { FilterPanel } from "./filter-panel";
 import { HomeLink } from "./home-link";
 import { rememberedItems, rememberScroll, restoreScroll } from "./items/history";
 
@@ -22,6 +24,7 @@ const focus = (input: HTMLInputElement | null) => input?.focus();
 
 // Items arrive with each group together, in the order to show the groups.
 function sections(items: CardItem[], view: View) {
+  if (view === "all") return items.length > 0 ? [{ key: "all", title: "", items }] : [];
   const groups = Map.groupBy(items, (item) => (view === "brand" ? item.brand.toLowerCase() : item.category));
   return [...groups].map(([key, group]) => ({ key, title: group[0][view], items: group }));
 }
@@ -76,12 +79,24 @@ function useItems(page: CatalogPage, query: CatalogQuery) {
   return { items, hasMore, failed, load };
 }
 
-export function Catalog({ page, query, email }: { page: CatalogPage; query: CatalogQuery; email: string }) {
+export function Catalog({
+  page,
+  query,
+  options,
+  email,
+}: {
+  page: CatalogPage;
+  query: CatalogQuery;
+  options: FilterOptions;
+  email: string;
+}) {
   const router = useRouter();
   const { items, hasMore, failed, load } = useItems(page, query);
   // What the controls say, which the items follow once the server answers.
   const [text, setText] = useState(query.search);
   const [view, setView] = useState(query.view);
+  const [filters, setFilters] = useState(query.filters);
+  const [filtering, setFiltering] = useState(() => countFilters(query.filters) > 0);
   const [searching, setSearching] = useState(query.search !== "");
   // Only the button moves focus to the field, so that coming back doesn't raise a phone's keyboard.
   const [focusSearch, setFocusSearch] = useState(false);
@@ -124,12 +139,17 @@ export function Catalog({ page, query, email }: { page: CatalogPage; query: Cata
     setText(next);
     clearTimeout(typing.current);
     // Waits for a pause, so that a word is one search and not one for each letter.
-    typing.current = setTimeout(() => show({ view, search: next.trim() }), 250);
+    typing.current = setTimeout(() => show({ view, search: next.trim(), filters }), 250);
   }
 
   function changeView(next: View) {
     setView(next);
-    show({ view: next, search: text.trim() });
+    show({ view: next, search: text.trim(), filters });
+  }
+
+  function changeFilters(next: Filters) {
+    setFilters(next);
+    show({ view, search: text.trim(), filters: next });
   }
 
   function openSearch() {
@@ -141,7 +161,7 @@ export function Catalog({ page, query, email }: { page: CatalogPage; query: Cata
   function closeSearch() {
     setSearching(false);
     setText("");
-    show({ view, search: "" });
+    show({ view, search: "", filters });
   }
 
   // The logo's link shows every item again, and this puts the controls back too.
@@ -150,6 +170,8 @@ export function Catalog({ page, query, email }: { page: CatalogPage; query: Cata
     setSearching(false);
     setText("");
     setView("category");
+    setFilters(NO_FILTERS);
+    setFiltering(false);
     window.scrollTo(0, 0);
   }
 
@@ -205,6 +227,16 @@ export function Catalog({ page, query, email }: { page: CatalogPage; query: Cata
               {page.found < page.total ? `${page.found} of ${page.total}` : page.total}{" "}
               {page.total === 1 ? "item" : "items"}
             </p>
+            <button
+              type="button"
+              className="secondary filter-button"
+              aria-expanded={filtering}
+              aria-controls="filters"
+              onClick={() => setFiltering(!filtering)}
+            >
+              <SlidersHorizontal aria-hidden="true" />
+              Filter and sort{countFilters(filters) > 0 && ` (${countFilters(filters)})`}
+            </button>
             <fieldset>
               <legend className="hidden">Group by</legend>
               <div className="choices">
@@ -224,22 +256,31 @@ export function Catalog({ page, query, email }: { page: CatalogPage; query: Cata
           </div>
         )}
 
+        {page.total > 0 && filtering && (
+          <FilterPanel id="filters" filters={filters} options={options} onChange={changeFilters} />
+        )}
+
         {page.found === 0 && (
           <div className="empty">
-            <p>{query.search ? `Nothing matches “${query.search}”.` : "Add the first piece of clothing you own."}</p>
-            {query.search ? (
+            <p>
+              {query.search
+                ? `Nothing matches “${query.search}”${countFilters(query.filters) > 0 ? " and your filters" : ""}.`
+                : page.total > 0
+                  ? "Nothing matches your filters."
+                  : "Add the first piece of clothing you own."}
+            </p>
+            {query.search && (
               <Link href={`/items/new?brand=${encodeURIComponent(query.search)}`} onNavigate={remember}>
                 Add “{query.search}”
               </Link>
-            ) : (
-              <Link href="/import">Or import a CSV file</Link>
             )}
+            {!query.search && page.total === 0 && <Link href="/import">Or import a CSV file</Link>}
           </div>
         )}
 
         {sections(items, query.view).map((section) => (
           <section key={`${query.view}:${section.key}`} className="group">
-            <h2>{section.title}</h2>
+            {section.title && <h2>{section.title}</h2>}
             <ul>
               {section.items.map((item) => (
                 <li key={item.id}>
@@ -266,8 +307,8 @@ export function Catalog({ page, query, email }: { page: CatalogPage; query: Cata
 }
 
 function ItemCard({ item, view, onNavigate }: { item: CardItem; view: View; onNavigate: () => void }) {
-  const title = view === "category" ? item.brand : item.style || item.category;
-  const subtitle = view === "category" ? item.style : item.style && item.category;
+  const title = view === "brand" ? item.style || item.category : item.brand;
+  const subtitle = view === "brand" ? item.style && item.category : item.style;
 
   return (
     <Link className="card" href={`/items/${item.id}`} onNavigate={onNavigate}>
