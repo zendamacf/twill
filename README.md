@@ -4,6 +4,10 @@
 
 A catalog of the clothes you own. Add items with up to six photos each, uploaded or copied from a product page. Browse them by category or brand, search, and import or export CSV. Each user has a private account.
 
+![The catalog, grouped by category](docs/catalog.png)
+
+![The page to edit an item](docs/item.png)
+
 Built with Next.js, TypeScript, Postgres and Docker Compose.
 
 ## Run on a server
