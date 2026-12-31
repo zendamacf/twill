@@ -1,8 +1,9 @@
 import "server-only";
-import { and, desc, eq, ne, notInArray, sql } from "drizzle-orm";
+import { and, count, desc, eq, ne, notInArray, sql } from "drizzle-orm";
+import type { CatalogPage, CatalogQuery } from "./catalog";
 import { db } from "./db";
 import { planImport, type Table } from "./import";
-import type { Item, ItemInput } from "./items";
+import { CATEGORIES, type Item, type ItemInput } from "./items";
 import type { Photo } from "./photos";
 import { MAX_ITEMS, MAX_PHOTO_STORAGE, QuotaError } from "./quota";
 import { itemPhotos, items, users } from "./schema";
@@ -55,6 +56,72 @@ export async function listItems(userId: string): Promise<Item[]> {
   const byItem = Map.groupBy(photos, (photo) => photo.itemId);
 
   return rows.map((row) => ({ ...row, photos: byItem.get(row.id)?.map((photo) => photo.id) ?? [] }));
+}
+
+// Every word must be in one of the fields. A search is text, so its "%" and "_" are not wildcards.
+const matchesSearch = (search: string) =>
+  and(
+    ...search
+      .split(/\s+/)
+      .filter(Boolean)
+      .map((word) => {
+        const fields = [items.brand, items.style, items.category, items.colour, items.size, items.notes];
+        const pattern = `%${word.replace(/[\\%_]/g, "\\$&")}%`;
+        return sql`concat_ws(' ', ${sql.join(fields, sql`, `)}) ILIKE ${pattern}`;
+      }),
+  );
+
+const categoryOrder = sql`array_position(ARRAY[${sql.join(
+  CATEGORIES.map((name) => sql`${name}`),
+  sql`, `,
+)}]::text[], ${items.category})`;
+
+/** Part of the catalog, with the items of each group together. */
+export async function listCatalog(
+  userId: string,
+  { view, search }: CatalogQuery,
+  offset: number,
+  limit: number,
+): Promise<CatalogPage> {
+  const matching = matchesSearch(search);
+  const cover = db
+    .select({ id: itemPhotos.id })
+    .from(itemPhotos)
+    .where(eq(itemPhotos.itemId, items.id))
+    .orderBy(itemPhotos.position)
+    .limit(1)
+    .as("cover");
+  const rowsQuery = db
+    .select({
+      id: items.id,
+      brand: items.brand,
+      style: items.style,
+      category: items.category,
+      size: items.size,
+      cover: cover.id,
+    })
+    .from(items)
+    .leftJoinLateral(cover, sql`true`)
+    .where(and(eq(items.userId, userId), matching))
+    .orderBy(
+      ...(view === "category" ? [categoryOrder] : []),
+      sql`lower(${items.brand})`,
+      categoryOrder,
+      sql`${items.bought_on} DESC NULLS LAST`,
+      desc(items.createdAt),
+      // Gives items that tie one fixed order, so that none is on two pages.
+      items.id,
+    )
+    .offset(offset)
+    .limit(limit);
+
+  const countsQuery = db
+    .select({ found: sql`count(*) FILTER (WHERE ${matching ?? sql`true`})`.mapWith(Number), total: count() })
+    .from(items)
+    .where(eq(items.userId, userId));
+
+  const [rows, [counts]] = await Promise.all([rowsQuery, countsQuery]);
+  return { items: rows, ...counts };
 }
 
 // As text, because a Date would drop the microseconds.
