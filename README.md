@@ -17,6 +17,8 @@ Login and sign-up are rate-limited by client address, taken from the last entry 
 
 The app connects to Postgres as `twill_app`, which can read and write rows but not change the database. Each time it starts, it first applies migrations as the owner, `twill`, and removes the owner's password from the server's environment.
 
+To count page views with [Umami](https://umami.is), set `UMAMI_WEBSITE_ID` to the website's ID and `UMAMI_HOST_URL` to the address Umami is served from, such as `https://stats.example.com`, then run `docker compose up -d`. Analytics are off unless both are set. Query strings, which hold catalog searches, are not sent.
+
 Each user can keep up to 5000 items and 1 GB of photos.
 
 On a trusted home network without HTTPS, set `APP_PORT=3000` and `COOKIE_SECURE=false` instead of using a proxy. Passwords then travel unencrypted.

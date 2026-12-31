@@ -1,6 +1,8 @@
-export function contentSecurityPolicy(nonce: string, isDev: boolean) {
+export function contentSecurityPolicy(nonce: string, isDev: boolean, analyticsOrigin?: string) {
   return [
     "default-src 'self'",
+    // Umami sends page views to its own domain. 'strict-dynamic' already covers its script.
+    `connect-src 'self'${analyticsOrigin ? ` ${analyticsOrigin}` : ""}`,
     // React needs eval to report errors in development.
     `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'${isDev ? " 'unsafe-eval'" : ""}`,
     "style-src 'self' 'unsafe-inline'",
