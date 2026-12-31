@@ -31,6 +31,16 @@ npm run dev
 
 A pre-commit hook runs Biome on staged files. `npm install` sets it up. Run `npm run format` to fix what Biome can.
 
+## Test
+
+```sh
+npm test               # run the unit tests once
+npm run test:watch     # run them again as files change
+npm run test:coverage  # also report coverage
+```
+
+The tests need no database or network. Test files sit next to the code they cover, as `*.test.ts`. The coverage report prints in the terminal, and `coverage/index.html` shows it line by line. CI runs the same command.
+
 ## Release
 
 [Changesets](https://changesets.dev) builds `CHANGELOG.md` and sets the version number. With each change that users or whoever runs the server will notice, run `npm run changeset`, pick the bump, describe the change, and commit the file it writes to `.changeset/` along with the code.

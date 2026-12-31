@@ -16,7 +16,10 @@
     "format": "biome check --write",
     "prepare": "husky",
     "changeset": "changeset",
-    "changeset:version": "changeset version && npm install --package-lock-only"
+    "changeset:version": "changeset version && npm install --package-lock-only",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:coverage": "vitest run --coverage"
   },
   "dependencies": {
     "drizzle-orm": "^0.45.4",
@@ -34,8 +37,10 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@vitest/coverage-v8": "^5.1.2",
     "drizzle-kit": "^0.31.11",
     "husky": "^9.1.7",
-    "typescript": "^7.1.2"
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2"
   }
 }
