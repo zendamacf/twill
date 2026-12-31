@@ -9,6 +9,7 @@ import {
   getItem,
   getPhoto,
   getSavedChoices,
+  hasPhoto,
   importItems,
   insertItem,
   lastSizes,
@@ -93,6 +94,8 @@ describe("one user and another's item", () => {
     expect(await getSavedChoices(other, id)).toBeUndefined();
     expect(await getPhoto(other, photoId, "image")).toBeNull();
     expect(await getPhoto(other, photoId, "thumb")).toBeNull();
+    expect(await hasPhoto(other, photoId)).toBe(false);
+    expect(await hasPhoto(owner, photoId)).toBe(true);
   });
 
   test("cannot change or delete it", async () => {
@@ -284,6 +287,19 @@ describe("two edits of one item", () => {
     expect(await getItem(user, "nonsense")).toBeNull();
     expect(await getPhoto(user, "nonsense", "thumb")).toBeNull();
   });
+});
+
+test("an edit reorders the photos, adds a new one and drops the one left out", async () => {
+  const user = await newUser();
+  await insertItem(user, item, [photo(1), photo(2), photo(3)]);
+  const [{ id, photos }] = await listItems(user);
+
+  await updateItem(user, id, item, [photos[2], photo(4), photos[0]], await versionOf(user, id));
+
+  const after = (await getItem(user, id))?.photos ?? [];
+  expect(after).toEqual([photos[2], expect.any(String), photos[0]]);
+  expect(await getPhoto(user, after[1], "image")).toHaveLength(4);
+  expect(await getPhoto(user, photos[1], "image")).toBeNull();
 });
 
 describe("limits", () => {

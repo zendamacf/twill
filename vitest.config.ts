@@ -13,14 +13,15 @@ export default defineConfig({
   },
   test: {
     environment: "node",
-    include: ["{app,lib}/**/*.test.{ts,tsx}"],
+    include: ["{app,lib}/**/*.test.{ts,tsx}", "proxy.test.ts"],
+    setupFiles: ["vitest.setup.ts"],
     // These need a database: npm run test:db.
     exclude: [...configDefaults.exclude, "**/*.db.test.ts"],
     restoreMocks: true,
     coverage: {
       provider: "v8",
       // Lists every source file, so that untested ones show as 0% instead of being left out.
-      include: ["{app,lib,scripts}/**/*.{ts,tsx}"],
+      include: ["{app,lib,scripts}/**/*.{ts,tsx}", "proxy.ts"],
       reporter: ["text", "html", "lcov"],
     },
   },

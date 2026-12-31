@@ -66,10 +66,17 @@ jobs:
       - run: node scripts/create-app-role.ts
         env:
           APP_DB_PASSWORD: ci-only-app
-      - run: npm run test:db
+      - run: npm run test:db:coverage
         env:
           PGUSER: twill_app
           PGPASSWORD: ci-only-app
+      # Codecov adds this to the report of the unit tests.
+      - uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
+        if: github.ref_type != 'tag'
+        with:
+          token: ${{ secrets.CODECOV_TOKEN }}
+          files: coverage/lcov.info
+          disable_search: true
 
   # Builds the image and starts the whole Compose stack, as a server would.
   smoke:
