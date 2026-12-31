@@ -1,6 +1,14 @@
 "use client";
 
+import { captureException } from "@sentry/nextjs";
+import { useEffect } from "react";
+
 export default function ErrorPage({ error, retry }: { error: Error & { digest?: string }; retry: () => void }) {
+  useEffect(() => {
+    // An error with a digest came from the server, which has reported it already.
+    if (!error.digest) captureException(error);
+  }, [error]);
+
   return (
     <main className="wrap empty" role="alert">
       <h1>Something went wrong</h1>

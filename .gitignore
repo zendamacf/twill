@@ -7,3 +7,6 @@ next-env.d.ts
 *.tsbuildinfo
 npm-debug.log*
 coverage
+
+# Sentry Config File
+.env.sentry-build-plugin

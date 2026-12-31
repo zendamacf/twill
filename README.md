@@ -21,6 +21,8 @@ The app connects to Postgres as `twill_app`, which can read and write rows but n
 
 To count page views with [Umami](https://umami.is), set `UMAMI_WEBSITE_ID` to the website's ID and `UMAMI_HOST_URL` to the address Umami is served from, such as `https://stats.example.com`, then run `docker compose up -d`. Analytics are off unless both are set. Query strings, which hold catalog searches, are not sent.
 
+Twill reports errors and performance traces from the server and the browser to the maintainer's [Sentry](https://sentry.io) project, including from the published Docker image. These can include page addresses with their searches, and error messages that quote data. To use your own project, change the DSN in `sentry.server.config.ts` and `instrumentation-client.ts`, and the `org` and `project` in `next.config.ts`, then build the image yourself.
+
 Each user can keep up to 5000 items and 1 GB of photos.
 
 On a trusted home network without HTTPS, set `APP_PORT=3000` and `COOKIE_SECURE=false` instead of using a proxy. Passwords then travel unencrypted.
@@ -70,6 +72,8 @@ Then tag that commit with the new version and push the tag:
 git tag v1.2.3
 git push origin v1.2.3
 ```
+
+For readable stack traces in Sentry, the repository needs a `SENTRY_AUTH_TOKEN` secret, which lets the build upload source maps.
 
 GitHub Actions builds the Docker image and publishes it to `ghcr.io/zendamacf/twill`, tagged `v1.2.3` and `latest`. A pre-release tag such as `v1.2.3-rc.1` leaves `latest` alone.
 
