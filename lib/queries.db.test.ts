@@ -8,6 +8,7 @@ import {
   getPhoto,
   getSavedChoices,
   insertItem,
+  lastSizes,
   listBrands,
   listItems,
   removeItem,
@@ -18,7 +19,7 @@ import { items, users } from "./schema";
 // Small limits, so that reaching them is quick.
 vi.mock("./quota", async (original) => ({
   ...(await original<typeof import("./quota")>()),
-  MAX_ITEMS: 3,
+  MAX_ITEMS: 4,
   MAX_PHOTO_STORAGE: 1000,
 }));
 
@@ -62,6 +63,7 @@ describe("one user and another's item", () => {
     expect(await listItems(other)).toEqual([]);
     expect(await getItem(other, id)).toBeNull();
     expect(await listBrands(other)).toEqual([]);
+    expect(await lastSizes(other)).toEqual({});
     expect(await getItem(owner, id)).toMatchObject({ id, photos: [photoId] });
     expect(await getSavedChoices(other, id)).toBeUndefined();
     expect(await getPhoto(other, photoId, "image")).toBeNull();
@@ -81,6 +83,20 @@ describe("one user and another's item", () => {
     expect((await listItems(other))[0].photos).toEqual([]);
     expect(await getPhoto(owner, photoId, "image")).not.toBeNull();
   });
+});
+
+test("remembers the newest size in each category", async () => {
+  const user = await newUser();
+  for (const [category, size] of [
+    ["Tops", "S"],
+    ["Tops", "M"],
+    ["Tops", ""],
+    ["Shoes", "UK 9"],
+  ]) {
+    await insertItem(user, { ...item, category, size }, []);
+  }
+
+  expect(await lastSizes(user)).toEqual({ Tops: "M", Shoes: "UK 9" });
 });
 
 describe("two edits of one item", () => {
@@ -130,8 +146,8 @@ describe("limits", () => {
 
   test("refuses items past the item limit", async () => {
     const user = await newUser();
-    await db.insert(items).values([1, 2, 3].map(() => ({ ...item, userId: user })));
+    await db.insert(items).values([1, 2, 3, 4].map(() => ({ ...item, userId: user })));
 
-    await expect(insertItem(user, item, [])).rejects.toThrow("up to 3 items");
+    await expect(insertItem(user, item, [])).rejects.toThrow("up to 4 items");
   });
 });

@@ -641,6 +641,11 @@ button:disabled {
   background: linear-gradient(135deg, var(--surface) 45%, var(--muted) 45% 55%, var(--surface) 55%);
 }
 
+.added:not(:empty) {
+  margin-bottom: 0.75rem;
+  font-weight: 600;
+}
+
 .fields {
   display: grid;
   gap: 0.9rem;

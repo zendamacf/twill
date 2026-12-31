@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
-import { listBrands } from "@/lib/queries";
+import { lastSizes, listBrands } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
-import { ItemForm } from "../item-form";
 import { ItemPage } from "../item-page";
+import { NewItemForm } from "./new-item-form";
 
 export const metadata: Metadata = { title: "Add item · Twill" };
 
@@ -10,9 +10,11 @@ export default async function NewItem({ searchParams }: { searchParams: Promise<
   const user = await requireUser();
   const { brand } = await searchParams;
 
+  const [brands, sizes] = await Promise.all([listBrands(user.id), lastSizes(user.id)]);
+
   return (
     <ItemPage>
-      <ItemForm brand={typeof brand === "string" ? brand : ""} brands={await listBrands(user.id)} />
+      <NewItemForm brand={typeof brand === "string" ? brand : ""} brands={brands} lastSizes={sizes} />
     </ItemPage>
   );
 }

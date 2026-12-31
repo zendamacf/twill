@@ -10,6 +10,7 @@ import {
   LENGTHS,
   sizesFor,
   splitSize,
+  startingSize,
   takesLength,
   toColour,
 } from "@/lib/items";
@@ -21,18 +22,28 @@ import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
 export function ItemForm({
   item,
   brand = "",
+  category: startingCategory = CATEGORIES[0],
   brands,
+  lastSizes = {},
+  onAddAnother,
 }: {
   item?: Item & { version: string };
   brand?: string;
+  category?: string;
   brands: string[];
+  lastSizes?: Record<string, string>;
+  /** Given for a new item, to save it and start the next one. */
+  onAddAnother?: (saved: { brand: string; category: string; size: string }) => void;
 }) {
   const leave = useReturnToCatalog();
   const [error, setError] = useState("");
-  const [category, setCategory] = useState<string>(item?.category ?? CATEGORIES[0]);
+  const [category, setCategory] = useState<string>(item?.category ?? startingCategory);
   const [savedSize, savedLength] = splitSize(item?.size ?? "");
-  const [size, setSize] = useState(savedSize);
-  const [length, setLength] = useState(savedLength);
+  const [[size, length], setSizing] = useState<[string, string]>(() =>
+    item ? [savedSize, savedLength] : startingSize(startingCategory, lastSizes),
+  );
+  // A size the user chose outlasts a change of category, where the new one offers it.
+  const sizeChosen = useRef(Boolean(item));
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const [colour, setColour] = useState(item?.colour ?? "");
@@ -52,7 +63,9 @@ export function ItemForm({
   // Sizes differ between categories, so drop one that the new category doesn't offer.
   function changeCategory(next: string) {
     setCategory(next);
-    if (size !== savedSize && !isSize(next, size)) setSize("");
+    if (sizeChosen.current && (size === savedSize || isSize(next, size))) return;
+    sizeChosen.current = Boolean(item);
+    setSizing(item ? ["", length] : startingSize(next, lastSizes));
   }
 
   // A value saved before these were lists stays selectable, so that editing doesn't lose it.
@@ -60,25 +73,36 @@ export function ItemForm({
   const oldSize = savedSize && !isSize(category, savedSize) ? savedSize : "";
 
   // biome-ignore lint/suspicious/noConfusingVoidType: deleteItem resolves to void, which `undefined` does not accept.
-  function run(action: () => Promise<{ error?: string } | void>) {
+  function run(action: () => Promise<{ error?: string } | void>, done = leave) {
     setError("");
     startTransition(async () => {
       try {
         const result = await action();
         if (result?.error) setError(result.error);
-        else leave();
+        else done();
       } catch {
         setError("That didn't save. Check your connection and try again.");
       }
     });
   }
 
+  function save(element: HTMLFormElement, done?: (form: FormData) => void) {
+    if (loadingPhotos) return;
+    const form = new FormData(element);
+    for (const photo of photos) form.append("photo", photo.file ?? photo.id);
+    run(() => saveItem(item?.id ?? null, form), done && (() => done(form)));
+  }
+
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (loadingPhotos) return;
-    const form = new FormData(event.currentTarget);
-    for (const photo of photos) form.append("photo", photo.file ?? photo.id);
-    run(() => saveItem(item?.id ?? null, form));
+    save(event.currentTarget);
+  }
+
+  // Not a submit button, so that Enter still means Save.
+  function addAnother() {
+    const element = formRef.current;
+    if (!element?.reportValidity()) return;
+    save(element, (form) => onAddAnother?.({ brand: String(form.get("brand")).trim(), category, size: fullSize }));
   }
 
   const fullSize = length && takesLength(category, size) ? `${size} ${length}` : size;
@@ -134,7 +158,14 @@ export function ItemForm({
             <div className="pair">
               <label>
                 Size <small>optional</small>
-                <select name="size" value={size} onChange={(event) => setSize(event.target.value)}>
+                <select
+                  name="size"
+                  value={size}
+                  onChange={(event) => {
+                    sizeChosen.current = true;
+                    setSizing([event.target.value, length]);
+                  }}
+                >
                   <option value="">Not set</option>
                   {oldSize && <option>{oldSize}</option>}
                   {sizesFor(category).map((group) => (
@@ -149,7 +180,14 @@ export function ItemForm({
               {takesLength(category, size) && (
                 <label>
                   Length <small>optional</small>
-                  <select name="length" value={length} onChange={(event) => setLength(event.target.value)}>
+                  <select
+                    name="length"
+                    value={length}
+                    onChange={(event) => {
+                      sizeChosen.current = true;
+                      setSizing([size, event.target.value]);
+                    }}
+                  >
                     <option value="">Not set</option>
                     {LENGTHS.map((name) => (
                       <option key={name}>{name}</option>
@@ -206,6 +244,11 @@ export function ItemForm({
         <button type="button" className="secondary" onClick={leave}>
           Cancel
         </button>
+        {onAddAnother && (
+          <button type="button" className="secondary" disabled={pending || loadingPhotos} onClick={addAnother}>
+            Save and add another
+          </button>
+        )}
         <button type="submit" className="primary" disabled={pending || loadingPhotos}>
           {pending ? "Saving…" : "Save"}
         </button>

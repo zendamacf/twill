@@ -108,6 +108,13 @@ export function isSize(category: string, size: string) {
   return sizesFor(category).some((group) => group.sizes.includes(size));
 }
 
+/** The waist or size, and the length, to start a new item with: those last used in its category. */
+export function startingSize(category: string, lastSizes: Record<string, string>): [string, string] {
+  const last = lastSizes[category] ?? "";
+  // A size from before these were lists is not offered again.
+  return isSize(category, last) ? splitSize(last) : ["", ""];
+}
+
 export const FITS = {
   small: "Runs small",
   true: "True to size",

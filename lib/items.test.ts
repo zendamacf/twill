@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type Item, LIMITS, matches, parseItem, toColour } from "./items";
+import { type Item, LIMITS, matches, parseItem, startingSize, toColour } from "./items";
 
 function form(fields: Record<string, string> = {}) {
   const data = new FormData();
@@ -107,4 +107,17 @@ describe("matches", () => {
   test("matches everything when the search is empty", () => {
     expect(matches(item, "")).toBe(true);
   });
+});
+
+describe("startingSize", () => {
+  test("splits the size last used in the category", () => {
+    expect(startingSize("Trousers and jeans", { "Trousers and jeans": "W32 L34" })).toEqual(["W32", "L34"]);
+  });
+
+  test.each<Record<string, string>>([{}, { Tops: "Medium-ish" }, { Shoes: "UK 9" }])(
+    "is empty given %j",
+    (lastSizes) => {
+      expect(startingSize("Tops", lastSizes)).toEqual(["", ""]);
+    },
+  );
 });

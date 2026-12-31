@@ -1,5 +1,5 @@
 import "server-only";
-import { and, eq, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "./db";
 import type { Item, ItemInput } from "./items";
 import type { Photo } from "./photos";
@@ -82,6 +82,16 @@ export async function listBrands(userId: string) {
     .where(eq(items.userId, userId))
     .orderBy(items.brand);
   return rows.map((row) => row.brand);
+}
+
+/** The size of the newest item with one, in each category. */
+export async function lastSizes(userId: string): Promise<Record<string, string>> {
+  const rows = await db
+    .selectDistinctOn([items.category], { category: items.category, size: items.size })
+    .from(items)
+    .where(and(eq(items.userId, userId), ne(items.size, "")))
+    .orderBy(items.category, desc(items.createdAt));
+  return Object.fromEntries(rows.map((row) => [row.category, row.size]));
 }
 
 /** The values an edit may keep even if they are no longer offered. */
