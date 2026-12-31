@@ -2,7 +2,9 @@
 
 import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
+import { headers } from "next/headers";
 import { redirect } from "next/navigation";
+import { clientIp } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { download, ImportError } from "@/lib/fetch-remote";
 import { MAX_PHOTOS, parseItem } from "@/lib/items";
@@ -10,11 +12,21 @@ import { hashPassword, verifyPassword } from "@/lib/password";
 import { processPhoto, shrinkPhoto } from "@/lib/photos";
 import { type ProductPage, parseProductPage } from "@/lib/product-page";
 import { getSavedChoices, insertItem, type PhotoEntry, removeItem, updateItem } from "@/lib/queries";
+import { QuotaError } from "@/lib/quota";
 import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
 import { users } from "@/lib/schema";
 import { createSession, endSession, requireUser } from "@/lib/session";
+import { signUpsOpen } from "@/lib/signups";
 
 export type AuthState = { error?: string; email?: string };
+
+const MAX_EMAIL = 254;
+// Per client address, in 15 minutes. Logins also have a lower limit for each email.
+const MAX_LOGINS_PER_IP = 50;
+const MAX_SIGNUPS_PER_IP = 10;
+
+const requestIp = async () => clientIp((await headers()).get("x-forwarded-for"));
+const tooManyLogins = "Too many attempts. Try again in 15 minutes.";
 
 function readCredentials(form: FormData) {
   return {
@@ -27,12 +39,15 @@ function readCredentials(form: FormData) {
 
 export async function signUp(_: AuthState, form: FormData): Promise<AuthState> {
   const { email, password } = readCredentials(form);
-  if (process.env.ALLOW_SIGNUPS === "false") return { email, error: "Sign-ups are closed." };
-  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > 254) {
+  if (!signUpsOpen()) return { email, error: "Sign-ups are closed." };
+  if (!/^\S+@\S+\.\S+$/.test(email) || email.length > MAX_EMAIL) {
     return { email, error: "Enter a valid email address." };
   }
   if (password.length < 10 || password.length > 200) {
     return { email, error: "Use a password of 10 to 200 characters." };
+  }
+  if (tooManyAttempts(`signup:${await requestIp()}`, MAX_SIGNUPS_PER_IP)) {
+    return { email, error: tooManyLogins };
   }
 
   const rows = await db
@@ -51,9 +66,13 @@ const dummyHash = hashPassword("no such user");
 
 export async function logIn(_: AuthState, form: FormData): Promise<AuthState> {
   const { email, password } = readCredentials(form);
-  if (password.length > 200) return { email, error: "Wrong email or password." };
-  if (tooManyAttempts(email)) {
-    return { email, error: "Too many attempts. Try again in 15 minutes." };
+  // Checked first, so that an oversized value is never kept as a rate-limit key.
+  if (email.length > MAX_EMAIL || password.length > 200) return { error: "Wrong email or password." };
+  const ip = await requestIp();
+  // Keyed on the address too, so that a stranger cannot lock the owner out.
+  const key = `login:${ip}:${email}`;
+  if (tooManyAttempts(`login-ip:${ip}`, MAX_LOGINS_PER_IP) || tooManyAttempts(key)) {
+    return { email, error: tooManyLogins };
   }
 
   const rows = await db
@@ -63,7 +82,7 @@ export async function logIn(_: AuthState, form: FormData): Promise<AuthState> {
   const valid = await verifyPassword(password, rows[0]?.passwordHash ?? (await dummyHash));
   if (!rows[0] || !valid) return { email, error: "Wrong email or password." };
 
-  clearAttempts(email);
+  clearAttempts(key);
   await createSession(rows[0].id);
   redirect("/");
 }
@@ -137,10 +156,15 @@ export async function saveItem(id: string | null, form: FormData): Promise<{ err
     }
   }
 
-  if (id === null) {
-    await insertItem(user.id, result.item, photos);
-  } else if (!(await updateItem(user.id, id, result.item, photos))) {
-    return { error: "This item no longer exists." };
+  try {
+    if (id === null) {
+      await insertItem(user.id, result.item, photos);
+    } else if (!(await updateItem(user.id, id, result.item, photos))) {
+      return { error: "This item no longer exists." };
+    }
+  } catch (error) {
+    if (error instanceof QuotaError) return { error: error.message };
+    throw error;
   }
   revalidatePath("/");
   return {};

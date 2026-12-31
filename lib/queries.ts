@@ -3,7 +3,8 @@ import { and, eq, notInArray, sql } from "drizzle-orm";
 import { db } from "./db";
 import type { Item, ItemInput } from "./items";
 import type { Photo } from "./photos";
-import { itemPhotos, items } from "./schema";
+import { MAX_ITEMS, MAX_PHOTO_STORAGE, QuotaError } from "./quota";
+import { itemPhotos, items, users } from "./schema";
 
 /** The id of a photo to keep, or a new photo to store. */
 export type PhotoEntry = string | Photo;
@@ -79,24 +80,54 @@ async function setPhotos(tx: Transaction, itemId: string, photos: PhotoEntry[]) 
   }
 }
 
+// Makes one user's saves take turns, so that two at once cannot both slip under a limit.
+async function lockUser(tx: Transaction, userId: string) {
+  await tx.select({ id: users.id }).from(users).where(eq(users.id, userId)).for("update");
+}
+
+// Call after writing. Throwing rolls the transaction back.
+async function checkStorage(tx: Transaction, userId: string, photos: PhotoEntry[]) {
+  // A save that adds no photo stays possible for a user who is at the limit.
+  if (photos.every((photo) => typeof photo === "string")) return;
+  const [{ bytes }] = await tx
+    .select({
+      bytes: sql`coalesce(sum(octet_length(${itemPhotos.image}) + octet_length(${itemPhotos.thumb})), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(itemPhotos)
+    .innerJoin(items, eq(items.id, itemPhotos.itemId))
+    .where(eq(items.userId, userId));
+  if (bytes > MAX_PHOTO_STORAGE) {
+    throw new QuotaError("Your photo storage is full. Remove some photos to add more.");
+  }
+}
+
 export async function insertItem(userId: string, item: ItemInput, photos: PhotoEntry[]) {
   await db.transaction(async (tx) => {
+    await lockUser(tx, userId);
+    if ((await tx.$count(items, eq(items.userId, userId))) >= MAX_ITEMS) {
+      throw new QuotaError(`You can keep up to ${MAX_ITEMS} items.`);
+    }
     const [row] = await tx
       .insert(items)
       .values({ ...item, userId })
       .returning({ id: items.id });
     await setPhotos(tx, row.id, photos);
+    await checkStorage(tx, userId, photos);
   });
 }
 
 export async function updateItem(userId: string, id: string, item: ItemInput, photos: PhotoEntry[]) {
   return db.transaction(async (tx) => {
+    await lockUser(tx, userId);
     const { rowCount } = await tx
       .update(items)
       .set({ ...item, updatedAt: sql`now()` })
       .where(ownItem(userId, id));
     if (rowCount !== 1) return false;
     await setPhotos(tx, id, photos);
+    await checkStorage(tx, userId, photos);
     return true;
   });
 }

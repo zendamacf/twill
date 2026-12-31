@@ -42,7 +42,7 @@ services:
       PGDATABASE: twill
       PGPASSWORD: ${PGPASSWORD:?Set PGPASSWORD in .env}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
-      ALLOW_SIGNUPS: ${ALLOW_SIGNUPS:-true}
+      ALLOW_SIGNUPS: ${ALLOW_SIGNUPS:-false}
     ports:
       - "${APP_PORT:-127.0.0.1:3000}:3000"
 

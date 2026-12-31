@@ -7,11 +7,15 @@ Built with Next.js, TypeScript, Postgres and Docker Compose.
 ## Run on a server
 
 ```sh
-cp .env.example .env   # set PGPASSWORD
+cp .env.example .env   # set PGPASSWORD and ALLOW_SIGNUPS=true
 docker compose up -d --build
 ```
 
-Point your HTTPS reverse proxy at `127.0.0.1:3000`, passing the original `Host` header and allowing request bodies of 10 MB (nginx allows only 1 MB unless you set `client_max_body_size 10m`). Create your account, then set `ALLOW_SIGNUPS=false` in `.env` and run `docker compose up -d`.
+Point your HTTPS reverse proxy at `127.0.0.1:3000`, passing the original `Host` header and allowing request bodies of 10 MB (nginx allows only 1 MB unless you set `client_max_body_size 10m`). Create your account, then set `ALLOW_SIGNUPS=false` in `.env` and run `docker compose up -d`. Sign-ups are closed unless it is `true`.
+
+Login and sign-up are rate-limited by client address, taken from the last entry of `X-Forwarded-For`. Have the proxy set it (nginx: `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`), or all users share one limit. With several proxies in a row, the last one must pass on the client's address. Without a proxy, a client can forge the header and get around the limits.
+
+Each user can keep up to 5000 items and 1 GB of photos.
 
 On a trusted home network without HTTPS, set `APP_PORT=3000` and `COOKIE_SECURE=false` instead of using a proxy. Passwords then travel unencrypted.
 
@@ -22,7 +26,7 @@ Updating an older install? Read [UPGRADING.md](UPGRADING.md) first.
 Needs Node 26 or later.
 
 ```sh
-cp .env.example .env   # set PGPASSWORD
+cp .env.example .env   # set PGPASSWORD and ALLOW_SIGNUPS=true
 docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d db
 npm install
 npm run db:migrate

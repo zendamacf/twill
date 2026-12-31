@@ -2,7 +2,11 @@ import { FITS } from "@/lib/items";
 import { listItems } from "@/lib/queries";
 import { requireUser } from "@/lib/session";
 
-const cell = (value: string) => (/[",\r\n]/.test(value) ? `"${value.replaceAll('"', '""')}"` : value);
+function cell(value: string) {
+  // A spreadsheet runs a value that starts like this as a formula. The apostrophe keeps it as text.
+  const text = /^[=+\-@\t\r]/.test(value) ? `'${value}` : value;
+  return /[",\r\n]/.test(text) ? `"${text.replaceAll('"', '""')}"` : text;
+}
 
 export async function GET() {
   const user = await requireUser();

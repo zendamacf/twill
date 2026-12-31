@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { clearAttempts, tooManyAttempts } from "./rate-limit";
+import { clearAttempts, MAX_KEYS, tooManyAttempts } from "./rate-limit";
 
 beforeEach(() => {
   vi.useFakeTimers();
@@ -36,4 +36,10 @@ test("forgets a key when cleared", () => {
   attempt("cleared", 11);
   clearAttempts("cleared");
   expect(tooManyAttempts("cleared")).toBe(false);
+});
+
+test("forgets the oldest key when full", () => {
+  attempt("oldest", 11);
+  for (let index = 0; index < MAX_KEYS; index++) tooManyAttempts(`flood-${index}`);
+  expect(tooManyAttempts("oldest")).toBe(false);
 });
