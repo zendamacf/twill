@@ -1,5 +1,11 @@
 # twill
 
+## 1.0.1
+
+### Patch Changes
+
+- 402e19b: The app applies database migrations itself when it starts, replacing the `migrate` service. To update, run `docker compose up -d --build --remove-orphans`.
+
 ## 1.0.0
 
 ### Major Changes
