@@ -14,6 +14,7 @@ import {
   takesLength,
   toColour,
 } from "@/lib/items";
+import { AccountMenu } from "./account-menu";
 import { deleteItem, saveItem } from "./actions";
 import { Logo } from "./logo";
 import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
@@ -37,7 +38,7 @@ function sections(items: Item[], view: View) {
   });
 }
 
-export function Catalog({ items }: { items: Item[] }) {
+export function Catalog({ items, email }: { items: Item[]; email: string }) {
   const [query, setQuery] = useState("");
   const [view, setView] = useState<View>("category");
   const [filter, setFilter] = useState("");
@@ -56,9 +57,12 @@ export function Catalog({ items }: { items: Item[] }) {
       <header className="masthead denim">
         <div className="wrap top">
           <Logo />
-          <button type="button" className="light" onClick={() => add()}>
-            Add item
-          </button>
+          <div className="actions">
+            <button type="button" className="light" onClick={() => add()}>
+              Add item
+            </button>
+            <AccountMenu email={email} canExport={items.length > 0} />
+          </div>
         </div>
       </header>
 

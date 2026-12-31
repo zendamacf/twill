@@ -46,8 +46,11 @@ legend {
   padding-inline: 1rem;
 }
 
-.top,
-.foot {
+main {
+  padding-bottom: 3rem;
+}
+
+.top {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -57,14 +60,6 @@ legend {
 h1 {
   font-size: 1.6rem;
   line-height: 1.2;
-}
-
-.foot {
-  flex-wrap: wrap;
-  padding-block: 2.5rem 3rem;
-  color: var(--muted);
-  font-size: 0.875rem;
-  overflow-wrap: anywhere;
 }
 
 a {
@@ -388,6 +383,99 @@ button:disabled {
   line-height: 1.25;
   text-align: center;
   overflow-wrap: anywhere;
+}
+
+/* Account menu: a hamburger on small screens, a labelled button where there is room. */
+
+.actions {
+  display: flex;
+  gap: 0.5rem;
+}
+
+.menu-button {
+  anchor-name: --account-menu;
+  display: grid;
+  place-items: center;
+  min-width: 2.75rem;
+  padding: 0;
+  border-color: var(--thread);
+}
+
+.menu-button svg {
+  width: 1.5rem;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+/* The word stays as the button's name for screen readers. */
+.menu-button span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+@media (min-width: 40rem) {
+  .menu-button {
+    padding: 0 1rem;
+  }
+
+  .menu-button svg {
+    display: none;
+  }
+
+  .menu-button span {
+    position: static;
+    width: auto;
+    height: auto;
+    overflow: visible;
+    clip-path: none;
+  }
+}
+
+.menu {
+  --focus: light-dark(#5b7be0, #8ea9ff);
+  position-anchor: --account-menu;
+  position-area: bottom span-left;
+  inset: auto;
+  width: max-content;
+  min-width: 12rem;
+  max-width: min(20rem, calc(100vw - 2rem));
+  margin: 0.4rem 0 0;
+  padding: 0.4rem;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(10 15 28 / 0.25);
+}
+
+.menu p {
+  padding: 0.4rem 0.75rem 0.6rem;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 0.4rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.menu a,
+.menu button {
+  display: flex;
+  align-items: center;
+  width: 100%;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  border-radius: 5px;
+  text-decoration: none;
+}
+
+.menu a:hover,
+.menu button:hover {
+  background: var(--ground);
 }
 
 /* Forms */
