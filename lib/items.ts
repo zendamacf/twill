@@ -103,36 +103,48 @@ export function takesLength(category: string, size: string) {
   return category === "Trousers and jeans" && WAIST.sizes.includes(size);
 }
 
-/** Splits "W32 L34" into its waist and length. Any other size has no length. */
-export function splitSize(size: string): [string, string] {
-  const match = /^(W\d+) (L\d+)$/.exec(size);
-  return match ? [match[1], match[2]] : [size, ""];
+/** Splits a listed "W32 L34" into its waist and length. Any other size stays whole. */
+export function splitSize(category: string, size: string): [string, string] {
+  const [waist, length] = size.split(" ");
+  const listed = takesLength(category, waist) && LENGTHS.includes(length) && size === `${waist} ${length}`;
+  return listed ? [waist, length] : [size, ""];
 }
 
 export function isSize(category: string, size: string) {
-  const [waist, length] = splitSize(size);
-  if (length) return takesLength(category, waist) && LENGTHS.includes(length);
-  return sizesFor(category).some((group) => group.sizes.includes(size));
+  return splitSize(category, size)[1] !== "" || sizesFor(category).some((group) => group.sizes.includes(size));
 }
 
 /** The waist or size, and the length, to start a new item with: those last used in its category. */
-export function startingSize(category: string, lastSizes: Record<string, string>): [string, string] {
-  const last = lastSizes[category] ?? "";
-  // A size from before these were lists is not offered again.
-  return isSize(category, last) ? splitSize(last) : ["", ""];
+export const startingSize = (category: string, lastSizes: Record<string, string>) =>
+  splitSize(category, lastSizes[category] ?? "");
+
+/** A size as the lists spell it, or as it was typed when no list has it. */
+function toSize(category: string, text: string) {
+  if (isSize(category, text.toUpperCase())) return text.toUpperCase();
+  const lower = text.toLowerCase();
+  return (
+    sizesFor(category)
+      .flatMap((group) => group.sizes)
+      .find((size) => size.toLowerCase() === lower) ?? text
+  );
 }
 
+export type OptionGroup = { label: string; options: string[] };
+
 /**
- * The brands to offer for what has been typed, one for each spelling that differs by more than case.
- * `added` is the typed brand when the user doesn't have it yet, and "" otherwise.
+ * The options to offer for what has been typed, one for each spelling that differs by more than case.
+ * `added` is the typed text when no option matches it, and "" otherwise.
  */
-export function brandChoices(brands: string[], typed: string) {
-  const unique = [...new Map(brands.map((brand) => [brand.toLowerCase(), brand])).values()];
+export function comboboxChoices(groups: OptionGroup[], typed: string) {
   const text = typed.trim();
   const lower = text.toLowerCase();
-  const matching = unique.filter((brand) => brand.toLowerCase().includes(lower));
-  const added = matching.some((brand) => brand.toLowerCase() === lower) ? "" : text;
-  return { matching, added };
+  const matching = groups.flatMap(({ label, options }) => {
+    const unique = [...new Map(options.map((option) => [option.toLowerCase(), option])).values()];
+    const found = unique.filter((option) => option.toLowerCase().includes(lower));
+    return found.length > 0 ? [{ label, options: found }] : [];
+  });
+  const listed = matching.some(({ options }) => options.some((option) => option.toLowerCase() === lower));
+  return { matching, added: listed ? "" : text };
 }
 
 export const FITS = {
@@ -157,7 +169,7 @@ export const MAX_PHOTOS = 6;
 /** The longest side of a stored photo, in pixels. */
 export const PHOTO_EDGE = 800;
 
-export const LIMITS = { brand: 80, style: 120, notes: 1000 };
+export const LIMITS = { brand: 80, style: 120, size: 30, notes: 1000 };
 
 export const MAX_TAGS = 20;
 export const MAX_TAG_LENGTH = 30;
@@ -178,7 +190,7 @@ export function isDate(value: string) {
   return !Number.isNaN(date.getTime()) && date.toISOString().startsWith(value);
 }
 
-/** `saved` is the item being edited: it may keep a colour or size from before these were lists. */
+/** `saved` is the item being edited: it may keep a colour from before these were a list, or an older, longer size. */
 export function parseItem(
   form: FormData,
   saved?: Pick<ItemInput, "colour" | "size">,
@@ -190,7 +202,8 @@ export function parseItem(
   const colour = text("colour");
   const picked = text("size");
   const length = text("length");
-  const size = length && takesLength(category, picked) ? `${picked} ${length}` : picked;
+  const listed = toSize(category, picked);
+  const size = length && takesLength(category, listed) ? `${listed} ${length}` : listed;
   const fit = text("fit");
   const notes = text("notes");
   const boughtOn = text("bought_on");
@@ -198,13 +211,15 @@ export function parseItem(
 
   if (!brand) return { error: "Enter a brand." };
   for (const [name, limit] of Object.entries(LIMITS)) {
+    // An older size can be longer, and an edit may keep it.
+    if (name === "size" && picked === saved?.size) continue;
     if (text(name).length > limit) return { error: `Keep the ${name} under ${limit} characters.` };
   }
   if (!(CATEGORIES as readonly string[]).includes(category)) return { error: "Choose a category." };
   if (colour && colour !== saved?.colour && !(COLOURS as readonly string[]).includes(colour)) {
     return { error: "Choose a colour." };
   }
-  if (size && size !== saved?.size && !isSize(category, size)) return { error: "Choose a size." };
+  if (length && takesLength(category, listed) && !LENGTHS.includes(length)) return { error: "Choose a length." };
   if (fit && !Object.hasOwn(FITS, fit)) return { error: "Choose how it fits." };
   if (boughtOn && !isDate(boughtOn)) return { error: "Enter a valid date." };
   if (tags.length > MAX_TAGS) return { error: `Add up to ${MAX_TAGS} tags.` };

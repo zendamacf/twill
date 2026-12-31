@@ -938,6 +938,11 @@ fieldset {
   cursor: pointer;
 }
 
+.options small {
+  display: block;
+  padding: 0.4rem 0.6rem 0;
+}
+
 .options [role="option"]:hover,
 .options [aria-selected="true"] {
   background: var(--ground);
