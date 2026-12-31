@@ -1,7 +1,7 @@
 "use client";
 
-import { useRef, useState, useTransition, type FormEvent } from "react";
-import { CATEGORIES, FITS, matches, type Item } from "@/lib/items";
+import { type FormEvent, useRef, useState, useTransition } from "react";
+import { CATEGORIES, FITS, type Item, matches } from "@/lib/items";
 import { deleteItem, saveItem } from "./actions";
 
 type Editing = { item: Item | null; brand: string };
@@ -17,7 +17,10 @@ function sections(items: Item[], view: View) {
     return [...groups].map(([key, group]) => ({ key, title: group[0].brand, items: group }));
   }
   const groups = Map.groupBy(items, (item) => item.category);
-  return CATEGORIES.filter((name) => groups.has(name)).map((name) => ({ key: name, title: name, items: groups.get(name)! }));
+  return CATEGORIES.flatMap((name) => {
+    const group = groups.get(name);
+    return group ? [{ key: name, title: name, items: group }] : [];
+  });
 }
 
 export function Catalog({ items }: { items: Item[] }) {
@@ -39,7 +42,7 @@ export function Catalog({ items }: { items: Item[] }) {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <button className="primary" onClick={() => add()}>
+        <button type="button" className="primary" onClick={() => add()}>
           Add item
         </button>
       </div>
@@ -67,7 +70,7 @@ export function Catalog({ items }: { items: Item[] }) {
         <div className="empty">
           <p>{search ? `Nothing matches “${search}”.` : "Add the first piece of clothing you own."}</p>
           {search && (
-            <button className="link" onClick={() => add(search)}>
+            <button type="button" className="link" onClick={() => add(search)}>
               Add “{search}”
             </button>
           )}
@@ -80,7 +83,7 @@ export function Catalog({ items }: { items: Item[] }) {
           <ul>
             {section.items.map((item) => (
               <li key={item.id}>
-                <button className="item" onClick={() => setEditing({ item, brand: item.brand })}>
+                <button type="button" className="item" onClick={() => setEditing({ item, brand: item.brand })}>
                   <span className="detail">
                     <span className="style">
                       {view === "category" ? `${item.brand} ${item.style}`.trim() : item.style || item.category}
@@ -132,6 +135,7 @@ function ItemDialog({
     }
   }
 
+  // biome-ignore lint/suspicious/noConfusingVoidType: deleteItem resolves to void, which `undefined` does not accept.
   function run(action: () => Promise<{ error?: string } | void>) {
     setError("");
     startTransition(async () => {
@@ -228,7 +232,7 @@ function ItemDialog({
           <button type="button" className="secondary" onClick={onClose}>
             Cancel
           </button>
-          <button className="primary" disabled={pending}>
+          <button type="submit" className="primary" disabled={pending}>
             {pending ? "Saving…" : "Save"}
           </button>
         </div>

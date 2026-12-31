@@ -8,6 +8,8 @@ Use Node 26 or later (`nvm use`).
 
 - `npm run dev`: start the app (needs Postgres and `.env`)
 - `npm run typecheck`: check types
+- `npm run lint`: check lint and formatting with Biome
+- `npm run format`: apply Biome's safe fixes and formatting
 - `npm run build`: production build
 - `npm run db:generate`: create a migration from `lib/schema.ts`
 - `npm run db:migrate`: apply migrations

@@ -6,4 +6,6 @@ import { Pool } from "pg";
 // The global keeps one pool when the dev server reloads this file.
 const store = globalThis as unknown as { pool?: Pool };
 
-export const db = drizzle({ client: (store.pool ??= new Pool()) });
+store.pool ??= new Pool();
+
+export const db = drizzle({ client: store.pool });

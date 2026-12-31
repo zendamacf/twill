@@ -21,7 +21,7 @@ export async function GET() {
     ]),
   ];
   // The byte order mark makes Excel read the file as UTF-8.
-  const csv = "\uFEFF" + rows.map((row) => row.map(cell).join(",")).join("\r\n") + "\r\n";
+  const csv = `\uFEFF${rows.map((row) => row.map(cell).join(",")).join("\r\n")}\r\n`;
 
   return new Response(csv, {
     headers: {

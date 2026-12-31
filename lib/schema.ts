@@ -27,7 +27,9 @@ export const sessions = pgTable(
     expiresAt: timestamptz("expires_at").notNull(),
   },
   (table) => [
-    foreignKey({ name: "sessions_user_id_fkey", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade"),
+    foreignKey({ name: "sessions_user_id_fkey", columns: [table.userId], foreignColumns: [users.id] }).onDelete(
+      "cascade",
+    ),
     index("sessions_user_id_idx").on(table.userId),
   ],
 );

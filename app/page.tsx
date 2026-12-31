@@ -12,7 +12,9 @@ export default async function Home() {
       <header className="top">
         <h1>My clothes</h1>
         <form action={logOut}>
-          <button className="link">Log out</button>
+          <button type="submit" className="link">
+            Log out
+          </button>
         </form>
       </header>
       <Catalog items={items} />

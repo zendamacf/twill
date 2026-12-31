@@ -9,6 +9,7 @@ export default defineConfig({
     port: Number(process.env.PGPORT ?? 5432),
     user: process.env.PGUSER,
     password: process.env.PGPASSWORD,
+    // biome-ignore lint/style/noNonNullAssertion: a missing name fails when drizzle-kit connects.
     database: process.env.PGDATABASE!,
     ssl: false,
   },

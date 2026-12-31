@@ -20,7 +20,12 @@ body {
   margin: 0;
   background: var(--ground);
   color: var(--ink);
-  font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+  font:
+    16px / 1.45 "Avenir Next",
+    Avenir,
+    "Segoe UI",
+    system-ui,
+    sans-serif;
 }
 
 h1,
@@ -156,12 +161,6 @@ button:disabled {
   gap: 1rem;
   color: var(--muted);
   font-size: 0.875rem;
-}
-
-.summary .choices {
-  grid-template-columns: repeat(2, 6rem);
-  margin-top: 0;
-  color: var(--ink);
 }
 
 .summary label {
@@ -357,6 +356,12 @@ fieldset {
 .choices input:focus-visible + span {
   outline: 3px solid light-dark(#5b7be0, #8ea9ff);
   outline-offset: 2px;
+}
+
+.summary .choices {
+  grid-template-columns: repeat(2, 6rem);
+  margin-top: 0;
+  color: var(--ink);
 }
 
 @media (max-width: 24rem) {

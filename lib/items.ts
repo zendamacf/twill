@@ -54,11 +54,23 @@ export function parseItem(form: FormData): { item: ItemInput } | { error: string
   if (boughtOn && !isDate(boughtOn)) return { error: "Enter a valid date." };
 
   return {
-    item: { brand, style, category, colour, size, fit: (fit || null) as Fit | null, notes, bought_on: boughtOn || null },
+    item: {
+      brand,
+      style,
+      category,
+      colour,
+      size,
+      fit: (fit || null) as Fit | null,
+      notes,
+      bought_on: boughtOn || null,
+    },
   };
 }
 
 export function matches(item: Item, query: string) {
   const text = [item.brand, item.style, item.category, item.colour, item.size, item.notes].join(" ").toLowerCase();
-  return query.toLowerCase().split(/\s+/).every((word) => text.includes(word));
+  return query
+    .toLowerCase()
+    .split(/\s+/)
+    .every((word) => text.includes(word));
 }

@@ -29,6 +29,8 @@ npm run db:migrate
 npm run dev
 ```
 
+A pre-commit hook runs Biome on staged files. `npm install` sets it up. Run `npm run format` to fix what Biome can.
+
 ## Maintain
 
 Back up the database:

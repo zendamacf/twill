@@ -32,7 +32,7 @@ export function AuthForm({ mode, showSignUp = true }: { mode: "login" | "signup"
             {state.error}
           </p>
         )}
-        <button className="primary" disabled={pending}>
+        <button type="submit" className="primary" disabled={pending}>
           {isLogin ? "Log in" : "Create account"}
         </button>
       </form>

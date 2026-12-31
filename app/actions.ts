@@ -7,7 +7,7 @@ import { db } from "@/lib/db";
 import { parseItem } from "@/lib/items";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { insertItem, removeItem, updateItem } from "@/lib/queries";
-import { tooManyAttempts, clearAttempts } from "@/lib/rate-limit";
+import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
 import { users } from "@/lib/schema";
 import { createSession, endSession, requireUser } from "@/lib/session";
 
@@ -15,7 +15,9 @@ export type AuthState = { error?: string; email?: string };
 
 function readCredentials(form: FormData) {
   return {
-    email: String(form.get("email") ?? "").trim().toLowerCase(),
+    email: String(form.get("email") ?? "")
+      .trim()
+      .toLowerCase(),
     password: String(form.get("password") ?? ""),
   };
 }
