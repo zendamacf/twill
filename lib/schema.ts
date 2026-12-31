@@ -60,6 +60,7 @@ export const items = pgTable(
     fit: text("fit", { enum: ["small", "true", "large"] }),
     notes: text("notes").notNull().default(""),
     bought_on: date("bought_on", { mode: "string" }),
+    tags: text("tags").array().notNull().default([]),
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
   },

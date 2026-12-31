@@ -7,10 +7,12 @@ import { ItemForm } from "../item-form";
 export function NewItemForm({
   brand,
   brands,
+  tags,
   lastSizes,
 }: {
   brand: string;
   brands: string[];
+  tags: string[];
   lastSizes: Record<string, string>;
 }) {
   const [next, setNext] = useState<{ count: number; brand: string; category?: string }>({ count: 0, brand });
@@ -28,6 +30,7 @@ export function NewItemForm({
         brand={next.brand}
         category={next.category}
         brands={brands}
+        tags={tags}
         lastSizes={{ ...lastSizes, ...savedSizes }}
         onAddAnother={({ size, ...saved }) => {
           setNext({ count: next.count + 1, ...saved });

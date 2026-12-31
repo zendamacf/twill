@@ -16,6 +16,7 @@ import {
   listCatalog,
   listFilterOptions,
   listItems,
+  listTags,
   previewImport,
   removeItem,
   updateItem,
@@ -29,7 +30,17 @@ vi.mock("./quota", async (original) => ({
   MAX_PHOTO_STORAGE: 1000,
 }));
 
-const item = { brand: "A", style: "", category: "Tops", colour: "", size: "", fit: null, notes: "", bought_on: null };
+const item = {
+  brand: "A",
+  style: "",
+  category: "Tops",
+  colour: "",
+  size: "",
+  fit: null,
+  notes: "",
+  bought_on: null,
+  tags: [],
+};
 const photo = (bytes: number) => ({ image: Buffer.alloc(bytes), thumb: Buffer.alloc(1) });
 const created: string[] = [];
 
@@ -60,7 +71,7 @@ describe("one user and another's item", () => {
   beforeAll(async () => {
     owner = await newUser();
     other = await newUser();
-    await insertItem(owner, item, [photo(10)]);
+    await insertItem(owner, { ...item, tags: ["work"] }, [photo(10)]);
     const [saved] = await listItems(owner);
     id = saved.id;
     photoId = saved.photos[0];
@@ -76,6 +87,7 @@ describe("one user and another's item", () => {
     expect(await getItem(other, id)).toBeNull();
     expect(await listBrands(other)).toEqual([]);
     expect(await listFilterOptions(other)).toEqual({ categories: [], colours: [], sizes: [] });
+    expect(await listTags(other)).toEqual([]);
     expect(await lastSizes(other)).toEqual({});
     expect(await getItem(owner, id)).toMatchObject({ id, photos: [photoId] });
     expect(await getSavedChoices(other, id)).toBeUndefined();
@@ -214,6 +226,20 @@ describe("filters", () => {
       colours: ["Navy", "Red"],
       sizes: ["S", "L", "UK 9"],
     });
+  });
+});
+
+test("saves tags and lists each one once", async () => {
+  const user = await newUser();
+  await insertItem(user, { ...item, tags: ["work", "linen"] }, []);
+  await insertItem(user, { ...item, tags: ["work"] }, []);
+  await insertItem(user, item, []);
+
+  expect((await listItems(user)).map((saved) => saved.tags)).toEqual([[], ["work"], ["work", "linen"]]);
+  expect(await listTags(user)).toEqual(["linen", "work"]);
+  expect(await listCatalog(user, { view: "all", search: "LINEN work", filters: NO_FILTERS }, 0, 10)).toMatchObject({
+    found: 1,
+    total: 3,
   });
 });
 
