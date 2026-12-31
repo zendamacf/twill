@@ -8,6 +8,7 @@ import {
   type Item,
   isSize,
   LENGTHS,
+  LIMITS,
   sizesFor,
   splitSize,
   startingSize,
@@ -15,8 +16,8 @@ import {
   toColour,
 } from "@/lib/items";
 import { deleteItem, saveItem } from "../actions";
-import { BrandField } from "./brand-field";
 import { ColourField } from "./colour-field";
+import { Combobox } from "./combobox";
 import { useReturnToCatalog } from "./history";
 import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
 import { TagField } from "./tag-field";
@@ -43,7 +44,7 @@ export function ItemForm({
   const leave = useReturnToCatalog();
   const [error, setError] = useState("");
   const [category, setCategory] = useState<string>(item?.category ?? startingCategory);
-  const [savedSize, savedLength] = splitSize(item?.size ?? "");
+  const [savedSize, savedLength] = splitSize(item?.category ?? "", item?.size ?? "");
   const [[size, length], setSizing] = useState<[string, string]>(() =>
     item ? [savedSize, savedLength] : startingSize(startingCategory, lastSizes),
   );
@@ -64,17 +65,16 @@ export function ItemForm({
     if (input instanceof HTMLInputElement && details.name && !input.value.trim()) input.value = details.name;
   }
 
-  // Sizes differ between categories, so drop one that the new category doesn't offer.
+  // Sizes differ between categories, so drop a listed one that the new category doesn't offer. A typed one stays.
   function changeCategory(next: string) {
     setCategory(next);
-    if (sizeChosen.current && (size === savedSize || isSize(next, size))) return;
+    if (sizeChosen.current && (size === savedSize || isSize(next, size) || !isSize(category, size))) return;
     sizeChosen.current = Boolean(item);
     setSizing(item ? ["", length] : startingSize(next, lastSizes));
   }
 
-  // A value saved before these were lists stays selectable, so that editing doesn't lose it.
+  // A colour saved before these were a list stays selectable, so that editing doesn't lose it.
   const oldColour = item?.colour && !(COLOURS as readonly string[]).includes(item.colour) ? item.colour : "";
-  const oldSize = savedSize && !isSize(category, savedSize) ? savedSize : "";
 
   // biome-ignore lint/suspicious/noConfusingVoidType: deleteItem resolves to void, which `undefined` does not accept.
   function run(action: () => Promise<{ error?: string } | void>, done = leave) {
@@ -127,7 +127,16 @@ export function ItemForm({
         <div>
           <section className="part">
             <h2>About it</h2>
-            <BrandField value={brandName} onChange={setBrandName} brands={brands} />
+            <Combobox
+              label="Brand"
+              name="brand"
+              value={brandName}
+              onChange={setBrandName}
+              groups={[{ label: "", options: brands }]}
+              addLabel="Add"
+              maxLength={LIMITS.brand}
+              required
+            />
             <label>
               Item name <small>optional</small>
               <input name="style" defaultValue={item?.style} maxLength={120} autoComplete="off" />
@@ -145,27 +154,18 @@ export function ItemForm({
           <section className="part">
             <h2>Size and fit</h2>
             <div className="pair">
-              <label>
-                Size <small>optional</small>
-                <select
-                  name="size"
-                  value={size}
-                  onChange={(event) => {
-                    sizeChosen.current = true;
-                    setSizing([event.target.value, length]);
-                  }}
-                >
-                  <option value="">Not set</option>
-                  {oldSize && <option>{oldSize}</option>}
-                  {sizesFor(category).map((group) => (
-                    <optgroup key={group.label} label={group.label}>
-                      {group.sizes.map((name) => (
-                        <option key={name}>{name}</option>
-                      ))}
-                    </optgroup>
-                  ))}
-                </select>
-              </label>
+              <Combobox
+                label="Size"
+                name="size"
+                value={size}
+                onChange={(next) => {
+                  sizeChosen.current = true;
+                  setSizing([next, length]);
+                }}
+                groups={sizesFor(category).map((group) => ({ label: group.label, options: group.sizes }))}
+                addLabel="Use"
+                maxLength={LIMITS.size}
+              />
               {takesLength(category, size) && (
                 <label>
                   Length <small>optional</small>
