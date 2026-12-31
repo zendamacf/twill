@@ -115,6 +115,19 @@ export function startingSize(category: string, lastSizes: Record<string, string>
   return isSize(category, last) ? splitSize(last) : ["", ""];
 }
 
+/**
+ * The brands to offer for what has been typed, one for each spelling that differs by more than case.
+ * `added` is the typed brand when the user doesn't have it yet, and "" otherwise.
+ */
+export function brandChoices(brands: string[], typed: string) {
+  const unique = [...new Map(brands.map((brand) => [brand.toLowerCase(), brand])).values()];
+  const text = typed.trim();
+  const lower = text.toLowerCase();
+  const matching = unique.filter((brand) => brand.toLowerCase().includes(lower));
+  const added = matching.some((brand) => brand.toLowerCase() === lower) ? "" : text;
+  return { matching, added };
+}
+
 export const FITS = {
   small: "Runs small",
   true: "True to size",

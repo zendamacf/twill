@@ -15,6 +15,7 @@ import {
   toColour,
 } from "@/lib/items";
 import { deleteItem, saveItem } from "../actions";
+import { BrandField } from "./brand-field";
 import { ColourField } from "./colour-field";
 import { useReturnToCatalog } from "./history";
 import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
@@ -47,17 +48,16 @@ export function ItemForm({
   const [pending, startTransition] = useTransition();
   const formRef = useRef<HTMLFormElement>(null);
   const [colour, setColour] = useState(item?.colour ?? "");
+  const [brandName, setBrandName] = useState(item?.brand ?? brand);
   const [photos, setPhotos] = useState<FormPhoto[]>(() => item?.photos.map(savedPhoto) ?? []);
   const [loadingPhotos, setLoadingPhotos] = useState(false);
 
   // Fills in what the shop page says, without replacing anything already typed.
   function fill(details: { brand: string; name: string; colour: string }) {
-    const values = { brand: details.brand, style: details.name };
+    setBrandName((current) => (current.trim() ? current : details.brand));
     setColour((current) => current || toColour(details.colour));
-    for (const [name, value] of Object.entries(values)) {
-      const input = formRef.current?.elements.namedItem(name);
-      if (input instanceof HTMLInputElement && value && !input.value.trim()) input.value = value;
-    }
+    const input = formRef.current?.elements.namedItem("style");
+    if (input instanceof HTMLInputElement && details.name && !input.value.trim()) input.value = details.name;
   }
 
   // Sizes differ between categories, so drop one that the new category doesn't offer.
@@ -123,22 +123,7 @@ export function ItemForm({
         <div>
           <section className="part">
             <h2>About it</h2>
-            <label>
-              Brand
-              <input
-                name="brand"
-                defaultValue={item?.brand ?? brand}
-                list="brands"
-                maxLength={80}
-                required
-                autoComplete="off"
-              />
-            </label>
-            <datalist id="brands">
-              {brands.map((name) => (
-                <option key={name} value={name} />
-              ))}
-            </datalist>
+            <BrandField value={brandName} onChange={setBrandName} brands={brands} />
             <label>
               Item name <small>optional</small>
               <input name="style" defaultValue={item?.style} maxLength={120} autoComplete="off" />

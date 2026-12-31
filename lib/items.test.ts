@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { type Item, LIMITS, matches, parseItem, startingSize, toColour } from "./items";
+import { brandChoices, type Item, LIMITS, matches, parseItem, startingSize, toColour } from "./items";
 
 function form(fields: Record<string, string> = {}) {
   const data = new FormData();
@@ -120,4 +120,20 @@ describe("startingSize", () => {
       expect(startingSize("Tops", lastSizes)).toEqual(["", ""]);
     },
   );
+});
+
+describe("brandChoices", () => {
+  const brands = ["Acme", "acme", "Uniqlo"];
+
+  test("offers each brand once before anything is typed", () => {
+    expect(brandChoices(brands, "")).toEqual({ matching: ["acme", "Uniqlo"], added: "" });
+  });
+
+  test("narrows to what was typed, and offers it as a new brand", () => {
+    expect(brandChoices(brands, " niq ")).toEqual({ matching: ["Uniqlo"], added: "niq" });
+  });
+
+  test("does not offer a brand the user already has in another case", () => {
+    expect(brandChoices(brands, "UNIQLO")).toEqual({ matching: ["Uniqlo"], added: "" });
+  });
 });

@@ -831,6 +831,56 @@ fieldset {
   border-color: var(--label);
 }
 
+.combobox-input {
+  position: relative;
+  margin-top: 0.3rem;
+}
+
+.combobox-input input:not([type="radio"], [type="file"]) {
+  padding-right: 2.75rem;
+  font-size: 1rem;
+}
+
+.combobox-toggle {
+  position: absolute;
+  top: 0;
+  right: 0;
+  display: grid;
+  place-items: center;
+  width: 2.75rem;
+  padding: 0;
+}
+
+/* Above the Save bar, which is also positioned. */
+.options {
+  position: absolute;
+  top: calc(100% + 0.25rem);
+  inset-inline: 0;
+  z-index: 2;
+  max-height: 15rem;
+  overflow-y: auto;
+  padding: 0.3rem;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: 0 8px 24px rgb(10 15 28 / 0.25);
+}
+
+.options [role="option"] {
+  display: flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0.25rem 0.6rem;
+  border-radius: 5px;
+  overflow-wrap: anywhere;
+  cursor: pointer;
+}
+
+.options [role="option"]:hover,
+.options [aria-selected="true"] {
+  background: var(--ground);
+}
+
 .link-row {
   display: flex;
   gap: 0.5rem;
