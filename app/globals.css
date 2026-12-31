@@ -1,0 +1,383 @@
+:root {
+  color-scheme: light dark;
+  --ground: light-dark(#eef1f5, #10151f);
+  --surface: light-dark(#ffffff, #1a2130);
+  --ink: light-dark(#16213a, #e8ecf4);
+  --muted: light-dark(#56617a, #a2adc3);
+  --line: light-dark(#d3d9e4, #313b50);
+  --field-line: light-dark(#7c879e, #76829b);
+  --label: light-dark(#1d3167, #c9d6ff);
+  --label-ink: light-dark(#ffffff, #16213a);
+  --small: light-dark(#a3341f, #ff9d89);
+  --large: light-dark(#12635c, #6fd3c8);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--ground);
+  color: var(--ink);
+  font: 16px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif;
+}
+
+h1,
+h2,
+p,
+ul,
+fieldset,
+legend {
+  margin: 0;
+  padding: 0;
+}
+
+.page {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 1.25rem 1rem 3rem;
+}
+
+.top,
+.foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+h1 {
+  font-size: 1.6rem;
+  line-height: 1.2;
+}
+
+.foot {
+  margin-top: 2.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+a {
+  color: inherit;
+  text-underline-offset: 0.2em;
+}
+
+/* Controls. The 16px font size stops iOS from zooming in on focus. */
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+input:not([type="radio"]),
+select,
+textarea {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 2.75rem;
+  padding: 0.55rem 0.75rem;
+  background: var(--surface);
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+}
+
+textarea {
+  resize: vertical;
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+button {
+  min-height: 2.75rem;
+  padding: 0 1rem;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: none;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+.primary {
+  background: var(--label);
+  color: var(--label-ink);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.secondary {
+  border-color: var(--field-line);
+}
+
+.link {
+  padding: 0;
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
+.danger,
+.error {
+  color: var(--small);
+}
+
+:focus-visible {
+  outline: 3px solid light-dark(#5b7be0, #8ea9ff);
+  outline-offset: 2px;
+}
+
+/* List */
+
+.bar {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  display: flex;
+  gap: 0.5rem;
+  padding: 0.75rem 0;
+  background: var(--ground);
+}
+
+.summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.summary .choices {
+  grid-template-columns: repeat(2, 6rem);
+  margin-top: 0;
+  color: var(--ink);
+}
+
+.summary label {
+  position: relative;
+}
+
+.hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+
+.empty {
+  padding: 2.5rem 0;
+  text-align: center;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.group {
+  margin-top: 1.25rem;
+}
+
+.group h2 {
+  margin-bottom: 0.4rem;
+  font-size: 1.1rem;
+  overflow-wrap: anywhere;
+}
+
+.group ul {
+  list-style: none;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.group li + li {
+  border-top: 1px solid var(--line);
+}
+
+.item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+  width: 100%;
+  padding: 0.75rem;
+  text-align: left;
+}
+
+.detail {
+  display: grid;
+  gap: 0.1rem;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.style {
+  font-weight: 600;
+}
+
+.meta {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 0.75rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.fit.small {
+  color: var(--small);
+  font-weight: 600;
+}
+
+.fit.large {
+  color: var(--large);
+  font-weight: 600;
+}
+
+.notes {
+  font-size: 0.9375rem;
+  white-space: pre-line;
+}
+
+/* The size looks like the woven label sewn inside a garment. */
+.label {
+  flex: none;
+  min-width: 3.25rem;
+  max-width: 45%;
+  padding: 0.45rem 0.7rem;
+  background: var(--label);
+  color: var(--label-ink);
+  outline: 1px dashed color-mix(in srgb, var(--label-ink) 55%, transparent);
+  outline-offset: -4px;
+  border-radius: 2px;
+  font-size: 1.15rem;
+  font-weight: 700;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+/* Forms */
+
+dialog {
+  width: min(30rem, calc(100vw - 1.5rem));
+  max-height: calc(100dvh - 1.5rem);
+  padding: 1.25rem;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+dialog::backdrop {
+  background: rgb(10 15 28 / 0.55);
+}
+
+.fields {
+  display: grid;
+  gap: 0.9rem;
+}
+
+.fields label,
+legend {
+  font-size: 0.9375rem;
+  font-weight: 600;
+}
+
+.fields label > :is(input, select, textarea) {
+  margin-top: 0.3rem;
+  font-size: 1rem;
+  font-weight: 400;
+}
+
+small {
+  color: var(--muted);
+  font-size: 0.8125rem;
+  font-weight: 400;
+}
+
+.pair {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0.75rem;
+}
+
+fieldset {
+  border: 0;
+  min-width: 0;
+}
+
+.choices {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.4rem;
+  margin-top: 0.3rem;
+}
+
+.choices label {
+  position: relative;
+  font-weight: 400;
+}
+
+.choices input {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  margin: 0;
+  cursor: pointer;
+}
+
+.choices span {
+  display: grid;
+  place-items: center;
+  min-height: 2.75rem;
+  padding: 0.25rem;
+  border: 1px solid var(--field-line);
+  border-radius: 6px;
+  text-align: center;
+  line-height: 1.2;
+}
+
+.choices input:checked + span {
+  background: var(--label);
+  color: var(--label-ink);
+  border-color: var(--label);
+  font-weight: 600;
+}
+
+.choices input:focus-visible + span {
+  outline: 3px solid light-dark(#5b7be0, #8ea9ff);
+  outline-offset: 2px;
+}
+
+@media (max-width: 24rem) {
+  .fields .choices {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+.buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 0.5rem;
+}
+
+.buttons .danger {
+  margin-right: auto;
+}
+
+.auth {
+  max-width: 24rem;
+  display: grid;
+  gap: 1.25rem;
+  padding-top: 12vh;
+}

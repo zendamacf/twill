@@ -1,0 +1,26 @@
+# Twill
+
+A catalog of the clothes you own, with a private account per user. Next.js, TypeScript, Postgres, Drizzle. Setup and deployment are in `README.md`.
+
+## Commands
+
+Use Node 26 or later (`nvm use`).
+
+- `npm run dev`: start the app (needs Postgres and `.env`)
+- `npm run typecheck`: check types
+- `npm run build`: production build
+- `npm run db:generate`: create a migration from `lib/schema.ts`
+- `npm run db:migrate`: apply migrations
+
+## Conventions
+
+- This Next.js version may differ from what you know. Read the relevant guide in `node_modules/next/dist/docs/` before writing Next.js code.
+- Every item query filters by `userId`. This keeps accounts private.
+- `lib/schema.ts` and `lib/password.ts` are loaded directly by Node in scripts: import only from packages, and use no TypeScript that needs compiling.
+- Read each generated migration before committing it, and never edit one that has already run.
+
+## Commits
+
+Use [Conventional Commits](https://www.conventionalcommits.org/): `type(optional scope): description`, such as `feat: add colour to items` or `fix(export): quote line breaks`.
+
+Common types: `feat`, `fix`, `docs`, `refactor`, `test`, `build`, `ci`, `chore`. Mark a breaking change with `!` after the type or scope, or with a `BREAKING CHANGE:` footer.
