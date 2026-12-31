@@ -1,0 +1,6 @@
+codecov:
+  notify:
+    # The unit tests and the database tests each send a report. Wait for both.
+    after_n_builds: 2
+comment:
+  after_n_builds: 2

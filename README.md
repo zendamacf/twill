@@ -57,9 +57,9 @@ npm run test:watch     # run them again as files change
 npm run test:coverage  # also report coverage
 ```
 
-These tests need no database or network. Test files sit next to the code they cover, as `*.test.ts`. The coverage report prints in the terminal, and `coverage/index.html` shows it line by line. CI runs the same command and sends the report to [Codecov](https://codecov.io/gh/zendamacf/twill), which the badge at the top shows.
+These tests need no database or network. Test files sit next to the code they cover, as `*.test.ts` or `*.test.tsx`. The coverage report prints in the terminal, and `coverage/index.html` shows it line by line. CI sends this report and the one from the database tests to [Codecov](https://codecov.io/gh/zendamacf/twill), which the badge at the top shows.
 
-`npm run test:db` checks against a real database that one account cannot reach another's data. It reads the `PG*` variables, needs the migrations applied, and deletes the users it creates:
+`npm run test:db` checks against a real database that logging in works and that one account cannot reach another's data. It reads the `PG*` variables, needs the migrations applied, and deletes the users it creates:
 
 ```sh
 set -a && . ./.env && set +a
