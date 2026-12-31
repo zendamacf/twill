@@ -326,6 +326,11 @@ button:disabled {
   gap: 1.25rem 1.1rem;
 }
 
+.more {
+  display: block;
+  margin: 1.5rem auto 0;
+}
+
 .card {
   border: 1px solid var(--line);
   text-decoration: none;

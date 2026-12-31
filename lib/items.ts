@@ -198,11 +198,3 @@ export function parseItem(
     },
   };
 }
-
-export function matches(item: Item, query: string) {
-  const text = [item.brand, item.style, item.category, item.colour, item.size, item.notes].join(" ").toLowerCase();
-  return query
-    .toLowerCase()
-    .split(/\s+/)
-    .every((word) => text.includes(word));
-}

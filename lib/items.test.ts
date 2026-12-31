@@ -1,5 +1,5 @@
 import { describe, expect, test } from "vitest";
-import { brandChoices, type Item, LIMITS, matches, parseItem, startingSize, toColour } from "./items";
+import { brandChoices, LIMITS, parseItem, startingSize, toColour } from "./items";
 
 function form(fields: Record<string, string> = {}) {
   const data = new FormData();
@@ -82,30 +82,6 @@ describe("colour and size lists", () => {
     ["constructor", ""],
   ])("reads the shop colour %j as %j", (text, colour) => {
     expect(toColour(text)).toBe(colour);
-  });
-});
-
-describe("matches", () => {
-  const item: Item = {
-    id: "1",
-    brand: "Acme",
-    style: "Oxford shirt",
-    category: "Tops",
-    colour: "Navy",
-    size: "M",
-    fit: null,
-    notes: "Wedding",
-    bought_on: null,
-    photos: [],
-  };
-
-  test("needs every word, in any field and any case", () => {
-    expect(matches(item, "NAVY acme wedd")).toBe(true);
-    expect(matches(item, "navy boots")).toBe(false);
-  });
-
-  test("matches everything when the search is empty", () => {
-    expect(matches(item, "")).toBe(true);
   });
 });
 

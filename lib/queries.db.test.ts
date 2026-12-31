@@ -2,6 +2,7 @@
 import { randomUUID } from "node:crypto";
 import { inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, test, vi } from "vitest";
+import type { CatalogPage, CatalogQuery } from "./catalog";
 import { db } from "./db";
 import {
   getItem,
@@ -11,6 +12,7 @@ import {
   insertItem,
   lastSizes,
   listBrands,
+  listCatalog,
   listItems,
   previewImport,
   removeItem,
@@ -63,6 +65,11 @@ describe("one user and another's item", () => {
 
   test("cannot read it", async () => {
     expect(await listItems(other)).toEqual([]);
+    expect(await listCatalog(other, { view: "category", search: "" }, 0, 10)).toEqual({
+      items: [],
+      found: 0,
+      total: 0,
+    });
     expect(await getItem(other, id)).toBeNull();
     expect(await listBrands(other)).toEqual([]);
     expect(await lastSizes(other)).toEqual({});
@@ -99,6 +106,56 @@ test("remembers the newest size in each category", async () => {
   }
 
   expect(await lastSizes(user)).toEqual({ Tops: "M", Shoes: "UK 9" });
+});
+
+describe("listCatalog", () => {
+  let user: string;
+  const list = async (query: Partial<CatalogQuery>, offset = 0, limit = 10) =>
+    listCatalog(user, { view: "category", search: "", ...query }, offset, limit);
+  const names = (page: CatalogPage) => page.items.map((found) => found.style);
+
+  beforeAll(async () => {
+    user = await newUser();
+    await db.insert(items).values(
+      [
+        { brand: "b", style: "1", category: "Shoes", colour: "Navy" },
+        { brand: "B", style: "2", category: "Tops", colour: "Navy", notes: "100% wool" },
+        { brand: "A", style: "3", category: "Shoes", size: "W32_L34" },
+        { brand: "C", style: "4", category: "Tops" },
+      ].map((values) => ({ ...item, ...values, userId: user })),
+    );
+  });
+
+  test("keeps each group together, in order", async () => {
+    expect(names(await list({}))).toEqual(["2", "4", "3", "1"]);
+    expect(names(await list({ view: "brand" }))).toEqual(["3", "2", "1", "4"]);
+  });
+
+  test("splits the items into pages that do not overlap, even when they tie", async () => {
+    const pages = await Promise.all([0, 1, 2, 3, 4].map((offset) => list({}, offset, 1)));
+
+    expect(pages.flatMap(names)).toEqual(["2", "4", "3", "1"]);
+    expect(pages[4]).toEqual({ items: [], found: 4, total: 4 });
+  });
+
+  test("finds items with every word, in any field and any case", async () => {
+    expect(await list({ search: "NAVY  tops" })).toMatchObject({ items: [{ style: "2" }], found: 1, total: 4 });
+    expect(names(await list({ search: "navy boots" }))).toEqual([]);
+  });
+
+  test("does not read a search as a pattern", async () => {
+    expect(names(await list({ search: "0%" }))).toEqual(["2"]);
+    expect(names(await list({ search: "2_l" }))).toEqual(["3"]);
+    expect(names(await list({ search: "\\" }))).toEqual([]);
+  });
+
+  test("gives the first photo as the cover", async () => {
+    const owner = await newUser();
+    await insertItem(owner, item, [photo(1), photo(2)]);
+    const [saved] = await listItems(owner);
+
+    expect((await listCatalog(owner, { view: "brand", search: "" }, 0, 10)).items[0].cover).toBe(saved.photos[0]);
+  });
 });
 
 test("imports into one account, once, even from two imports at once", async () => {

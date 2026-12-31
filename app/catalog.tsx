@@ -2,63 +2,134 @@
 
 import { Search } from "lucide-react";
 import Link from "next/link";
-import { useSearchParams } from "next/navigation";
-import { useLayoutEffect, useRef, useState } from "react";
-import { CATEGORIES, type Item, matches } from "@/lib/items";
+import { useRouter } from "next/navigation";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import {
+  type CardItem,
+  type CatalogPage,
+  type CatalogQuery,
+  PAGE_SIZE,
+  queryParams,
+  VIEWS,
+  type View,
+} from "@/lib/catalog";
 import { AccountMenu } from "./account-menu";
 import { HomeLink } from "./home-link";
-import { rememberScroll, restoreScroll } from "./items/history";
-
-const VIEWS = { category: "Category", brand: "Brand" } as const;
-
-type View = keyof typeof VIEWS;
+import { rememberedItems, rememberScroll, restoreScroll } from "./items/history";
 
 // Defined outside the component, so that it runs only when the field first appears.
 const focus = (input: HTMLInputElement | null) => input?.focus();
 
-// Items arrive sorted by brand, so each category section is in brand order too.
-function sections(items: Item[], view: View) {
-  if (view === "brand") {
-    const groups = Map.groupBy(items, (item) => item.brand.toLowerCase());
-    return [...groups].map(([key, group]) => ({ key, title: group[0].brand, items: group }));
+// Items arrive with each group together, in the order to show the groups.
+function sections(items: CardItem[], view: View) {
+  const groups = Map.groupBy(items, (item) => (view === "brand" ? item.brand.toLowerCase() : item.category));
+  return [...groups].map(([key, group]) => ({ key, title: group[0][view], items: group }));
+}
+
+/** The first page of items, and the ones loaded since. */
+function useItems(page: CatalogPage, query: CatalogQuery) {
+  // Kept with the page they follow, so that a new search starts again.
+  const [more, setMore] = useState<{ page: CatalogPage; items: CardItem[]; ended: boolean } | null>(null);
+  const [failed, setFailed] = useState(false);
+  const request = useRef<AbortController | null>(null);
+
+  const current = more?.page === page ? more : { page, items: [], ended: false };
+  const items = [...page.items, ...current.items];
+  const hasMore = !current.ended && items.length < page.found;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new page makes the running request useless.
+  useEffect(
+    () => () => {
+      request.current?.abort();
+      request.current = null;
+      setFailed(false);
+    },
+    [page],
+  );
+
+  async function load(limit = PAGE_SIZE) {
+    if (request.current) return;
+    const controller = new AbortController();
+    request.current = controller;
+    setFailed(false);
+    try {
+      const params = queryParams(query);
+      params.set("offset", String(items.length));
+      params.set("limit", String(limit));
+      const response = await fetch(`/items/list?${params}`, { signal: controller.signal });
+      if (response.status === 401) return window.location.assign("/login");
+      if (!response.ok) throw new Error(`Loading items failed with ${response.status}`);
+      const loaded: CardItem[] = await response.json();
+      // Adding or deleting an item elsewhere moves the others, so one can arrive twice.
+      const known = new Set(items.map((item) => item.id));
+      const added = loaded.filter((item) => !known.has(item.id));
+      if (!controller.signal.aborted) {
+        setMore({ page, items: [...current.items, ...added], ended: added.length === 0 });
+      }
+    } catch {
+      if (!controller.signal.aborted) setFailed(true);
+    } finally {
+      if (request.current === controller) request.current = null;
+    }
   }
-  const groups = Map.groupBy(items, (item) => item.category);
-  return CATEGORIES.flatMap((name) => {
-    const group = groups.get(name);
-    return group ? [{ key: name, title: name, items: group }] : [];
-  });
+
+  return { items, hasMore, failed, load };
 }
 
-// Kept in the URL, so that coming back from an item shows the catalog as it was.
-function remember(view: View, query: string) {
-  const params = new URLSearchParams();
-  if (view !== "category") params.set("view", view);
-  if (query) params.set("q", query);
-  window.history.replaceState(null, "", params.size ? `?${params}` : "/");
-}
-
-export function Catalog({ items, email }: { items: Item[]; email: string }) {
-  const params = useSearchParams();
-  const [query, setQuery] = useState(() => params.get("q") ?? "");
-  const [searching, setSearching] = useState(() => params.has("q"));
-  const [view, setView] = useState<View>(() => (params.get("view") === "brand" ? "brand" : "category"));
+export function Catalog({ page, query, email }: { page: CatalogPage; query: CatalogQuery; email: string }) {
+  const router = useRouter();
+  const { items, hasMore, failed, load } = useItems(page, query);
+  // What the controls say, which the items follow once the server answers.
+  const [text, setText] = useState(query.search);
+  const [view, setView] = useState(query.view);
+  const [searching, setSearching] = useState(query.search !== "");
   // Only the button moves focus to the field, so that coming back doesn't raise a phone's keyboard.
   const [focusSearch, setFocusSearch] = useState(false);
   const searchButton = useRef<HTMLButtonElement>(null);
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const end = useRef<HTMLButtonElement>(null);
 
-  useLayoutEffect(restoreScroll, []);
+  useEffect(() => () => clearTimeout(typing.current), []);
 
-  const search = query.trim();
-  const found = search ? items.filter((item) => matches(item, search)) : items;
+  // Coming back needs as many items as before, to scroll as far as before.
+  const restoring = useRef(true);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `load` changes on each render, but not what it does.
+  useLayoutEffect(() => {
+    if (!restoring.current) return;
+    const missing = Math.min(rememberedItems(), page.found) - items.length;
+    if (missing > 0 && hasMore && !failed) {
+      load(missing);
+      return;
+    }
+    restoring.current = false;
+    restoreScroll();
+  }, [items.length, hasMore, failed]);
 
-  function changeQuery(next: string) {
-    setQuery(next);
-    remember(view, next);
+  // Loads the next items before the end comes into view.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: a new length checks again, for a tall window.
+  useEffect(() => {
+    if (!hasMore || failed || !end.current) return;
+    const observer = new IntersectionObserver(([entry]) => entry.isIntersecting && load(), { rootMargin: "1000px" });
+    observer.observe(end.current);
+    return () => observer.disconnect();
+  }, [page, items.length, hasMore, failed]);
+
+  function show(next: CatalogQuery) {
+    clearTimeout(typing.current);
+    const params = queryParams(next);
+    router.replace(params.size ? `/?${params}` : "/", { scroll: false });
+  }
+
+  function changeText(next: string) {
+    setText(next);
+    clearTimeout(typing.current);
+    // Waits for a pause, so that a word is one search and not one for each letter.
+    typing.current = setTimeout(() => show({ view, search: next.trim() }), 250);
   }
 
   function changeView(next: View) {
     setView(next);
-    remember(next, query);
+    show({ view: next, search: text.trim() });
   }
 
   function openSearch() {
@@ -69,16 +140,20 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
   // Closing clears the search, so that nothing stays filtered out of sight.
   function closeSearch() {
     setSearching(false);
-    changeQuery("");
+    setText("");
+    show({ view, search: "" });
   }
 
-  // Already on the catalog, so the logo has to reset it: the URL alone doesn't.
+  // The logo's link shows every item again, and this puts the controls back too.
   function reset() {
+    clearTimeout(typing.current);
     setSearching(false);
-    setQuery("");
+    setText("");
     setView("category");
     window.scrollTo(0, 0);
   }
+
+  const remember = () => rememberScroll(items.length);
 
   return (
     <>
@@ -91,8 +166,8 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
               type="search"
               aria-label="Search your clothes"
               placeholder="Search clothes"
-              value={query}
-              onChange={(event) => changeQuery(event.target.value)}
+              value={text}
+              onChange={(event) => changeText(event.target.value)}
               onKeyDown={(event) => {
                 if (event.key === "Escape") {
                   event.preventDefault();
@@ -113,10 +188,10 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
             >
               <Search aria-hidden="true" />
             </button>
-            <Link className="button light" href="/items/new" onNavigate={rememberScroll}>
+            <Link className="button light" href="/items/new" onNavigate={remember}>
               Add item
             </Link>
-            <AccountMenu email={email} canExport={items.length > 0} />
+            <AccountMenu email={email} canExport={page.total > 0} />
           </div>
         </div>
       </header>
@@ -124,11 +199,11 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
       <div className="wrap">
         <h1 className="hidden">My clothes</h1>
 
-        {items.length > 0 && (
+        {page.total > 0 && (
           <div className="summary">
             <p role="status">
-              {found.length < items.length ? `${found.length} of ${items.length}` : items.length}{" "}
-              {items.length === 1 ? "item" : "items"}
+              {page.found < page.total ? `${page.found} of ${page.total}` : page.total}{" "}
+              {page.total === 1 ? "item" : "items"}
             </p>
             <fieldset>
               <legend className="hidden">Group by</legend>
@@ -149,45 +224,57 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
           </div>
         )}
 
-        {found.length === 0 && (
+        {page.found === 0 && (
           <div className="empty">
-            <p>{search ? `Nothing matches “${search}”.` : "Add the first piece of clothing you own."}</p>
-            {!search && items.length === 0 && <Link href="/import">Or import a CSV file</Link>}
-            {search && (
-              <Link href={`/items/new?brand=${encodeURIComponent(search)}`} onNavigate={rememberScroll}>
-                Add “{search}”
+            <p>{query.search ? `Nothing matches “${query.search}”.` : "Add the first piece of clothing you own."}</p>
+            {query.search ? (
+              <Link href={`/items/new?brand=${encodeURIComponent(query.search)}`} onNavigate={remember}>
+                Add “{query.search}”
               </Link>
+            ) : (
+              <Link href="/import">Or import a CSV file</Link>
             )}
           </div>
         )}
 
-        {sections(found, view).map((section) => (
-          <section key={`${view}:${section.key}`} className="group">
+        {sections(items, query.view).map((section) => (
+          <section key={`${query.view}:${section.key}`} className="group">
             <h2>{section.title}</h2>
             <ul>
               {section.items.map((item) => (
                 <li key={item.id}>
-                  <ItemCard item={item} view={view} />
+                  <ItemCard item={item} view={query.view} onNavigate={remember} />
                 </li>
               ))}
             </ul>
           </section>
         ))}
+
+        {failed && (
+          <p className="error" role="alert">
+            Couldn’t load more clothes. Check your connection and try again.
+          </p>
+        )}
+        {hasMore && (
+          <button ref={end} type="button" className="secondary more" onClick={() => load()}>
+            Show more
+          </button>
+        )}
       </div>
     </>
   );
 }
 
-function ItemCard({ item, view }: { item: Item; view: View }) {
+function ItemCard({ item, view, onNavigate }: { item: CardItem; view: View; onNavigate: () => void }) {
   const title = view === "category" ? item.brand : item.style || item.category;
   const subtitle = view === "category" ? item.style : item.style && item.category;
 
   return (
-    <Link className="card" href={`/items/${item.id}`} onNavigate={rememberScroll}>
+    <Link className="card" href={`/items/${item.id}`} onNavigate={onNavigate}>
       <span className="shot">
-        {item.photos[0] ? (
+        {item.cover ? (
           // biome-ignore lint/performance/noImgElement: the image optimizer can't send the session cookie.
-          <img src={`/photos/${item.photos[0]}?size=thumb`} alt="" loading="lazy" />
+          <img src={`/photos/${item.cover}?size=thumb`} alt="" loading="lazy" />
         ) : (
           <span className="blank" aria-hidden="true">
             No photo
