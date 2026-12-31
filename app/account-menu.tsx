@@ -1,13 +1,12 @@
+import { Menu } from "lucide-react";
 import { logOut } from "./actions";
 
 // A native popover closes on Escape or a click outside, and tells screen readers whether it is open.
 export function AccountMenu({ email, canExport }: { email: string; canExport: boolean }) {
   return (
     <>
-      <button type="button" className="menu-button" popoverTarget="account-menu">
-        <svg viewBox="0 0 24 24" aria-hidden="true">
-          <path d="M4 7H20M4 12H20M4 17H20" />
-        </svg>
+      <button type="button" className="icon-button menu-button" popoverTarget="account-menu">
+        <Menu aria-hidden="true" />
         <span>Account</span>
       </button>
       <div id="account-menu" className="menu" popover="auto">

@@ -1,5 +1,6 @@
 "use client";
 
+import { Search } from "lucide-react";
 import { type FormEvent, useRef, useState, useTransition } from "react";
 import {
   CATEGORIES,
@@ -25,6 +26,9 @@ const VIEWS = { category: "Category", brand: "Brand" } as const;
 
 type View = keyof typeof VIEWS;
 
+// Defined outside the component, so that it runs only when the field first appears.
+const focus = (input: HTMLInputElement | null) => input?.focus();
+
 // Items arrive sorted by brand, so each category section is in brand order too.
 function sections(items: Item[], view: View) {
   if (view === "brand") {
@@ -40,24 +44,54 @@ function sections(items: Item[], view: View) {
 
 export function Catalog({ items, email }: { items: Item[]; email: string }) {
   const [query, setQuery] = useState("");
+  const [searching, setSearching] = useState(false);
+  const searchButton = useRef<HTMLButtonElement>(null);
   const [view, setView] = useState<View>("category");
-  const [filter, setFilter] = useState("");
   const [editing, setEditing] = useState<Editing | null>(null);
 
-  const owned = CATEGORIES.filter((name) => items.some((item) => item.category === name));
-  // The chosen category goes away when its last item does.
-  const category = owned.find((name) => name === filter) ?? "";
   const search = query.trim();
-  const shown = category ? items.filter((item) => item.category === category) : items;
-  const found = search ? shown.filter((item) => matches(item, search)) : shown;
-  const add = (brand = "") => setEditing({ item: null, brand, category: category || CATEGORIES[0] });
+  const found = search ? items.filter((item) => matches(item, search)) : items;
+  const add = (brand = "") => setEditing({ item: null, brand, category: CATEGORIES[0] });
+
+  // Closing clears the search, so that nothing stays filtered out of sight.
+  function closeSearch() {
+    setSearching(false);
+    setQuery("");
+  }
 
   return (
     <>
       <header className="masthead denim">
         <div className="wrap top">
           <Logo />
+          {searching && (
+            <input
+              ref={focus}
+              type="search"
+              aria-label="Search your clothes"
+              placeholder="Search clothes"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Escape") {
+                  event.preventDefault();
+                  closeSearch();
+                  searchButton.current?.focus();
+                }
+              }}
+            />
+          )}
           <div className="actions">
+            <button
+              ref={searchButton}
+              type="button"
+              className="icon-button"
+              aria-label="Search"
+              aria-expanded={searching}
+              onClick={() => (searching ? closeSearch() : setSearching(true))}
+            >
+              <Search aria-hidden="true" />
+            </button>
             <button type="button" className="light" onClick={() => add()}>
               Add item
             </button>
@@ -65,30 +99,6 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
           </div>
         </div>
       </header>
-
-      <div className="toolbar denim">
-        <div className="wrap">
-          <input
-            type="search"
-            aria-label="Search your clothes"
-            placeholder="Search clothes"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
-          {owned.length > 1 && (
-            <fieldset>
-              <legend className="hidden">Show category</legend>
-              <div className="chips">
-                {["", ...owned].map((name) => (
-                  <button key={name} type="button" aria-pressed={category === name} onClick={() => setFilter(name)}>
-                    {name || "All"}
-                  </button>
-                ))}
-              </div>
-            </fieldset>
-          )}
-        </div>
-      </div>
 
       <div className="wrap">
         <h1 className="hidden">My clothes</h1>
@@ -115,11 +125,7 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
 
         {found.length === 0 && (
           <div className="empty">
-            <p>
-              {search
-                ? `Nothing ${category ? `in ${category} ` : ""}matches “${search}”.`
-                : "Add the first piece of clothing you own."}
-            </p>
+            <p>{search ? `Nothing matches “${search}”.` : "Add the first piece of clothing you own."}</p>
             {search && (
               <button type="button" className="link" onClick={() => add(search)}>
                 Add “{search}”
