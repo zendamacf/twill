@@ -7,10 +7,12 @@ import {
   getItem,
   getPhoto,
   getSavedChoices,
+  importItems,
   insertItem,
   lastSizes,
   listBrands,
   listItems,
+  previewImport,
   removeItem,
   updateItem,
 } from "./queries";
@@ -97,6 +99,29 @@ test("remembers the newest size in each category", async () => {
   }
 
   expect(await lastSizes(user)).toEqual({ Tops: "M", Shoes: "UK 9" });
+});
+
+test("imports into one account, once, even from two imports at once", async () => {
+  const user = await newUser();
+  const other = await newUser();
+  await insertItem(other, item, []);
+  const table = { header: ["Brand", "Category"], rows: [{ line: 2, cells: ["A", "Tops"] }] };
+
+  // Another user's matching item doesn't make this row a duplicate.
+  expect((await previewImport(user, table)).items).toHaveLength(1);
+  await Promise.all([importItems(user, table), importItems(user, table)]);
+
+  expect(await listItems(user)).toHaveLength(1);
+  expect(await listItems(other)).toHaveLength(1);
+});
+
+test("takes the last imported row as the newest", async () => {
+  const user = await newUser();
+  const rows = ["S", "M", "L"].map((size, index) => ({ line: index + 2, cells: ["A", "Tops", size] }));
+
+  await importItems(user, { header: ["Brand", "Category", "Size"], rows });
+
+  expect(await lastSizes(user)).toEqual({ Tops: "L" });
 });
 
 describe("two edits of one item", () => {

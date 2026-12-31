@@ -152,6 +152,7 @@ export function Catalog({ items, email }: { items: Item[]; email: string }) {
         {found.length === 0 && (
           <div className="empty">
             <p>{search ? `Nothing matches “${search}”.` : "Add the first piece of clothing you own."}</p>
+            {!search && items.length === 0 && <Link href="/import">Or import a CSV file</Link>}
             {search && (
               <Link href={`/items/new?brand=${encodeURIComponent(search)}`} onNavigate={rememberScroll}>
                 Add “{search}”

@@ -7,12 +7,21 @@ import { redirect } from "next/navigation";
 import { clientIp } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { download, ImportError } from "@/lib/fetch-remote";
+import { ignoredColumns, MAX_IMPORT_BYTES, readTable, type Skipped, TOO_LARGE } from "@/lib/import";
 import { MAX_PHOTOS, parseItem } from "@/lib/items";
 import { BusyError } from "@/lib/limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { processPhoto, shrinkPhoto } from "@/lib/photos";
 import { type ProductPage, parseProductPage } from "@/lib/product-page";
-import { getSavedChoices, insertItem, type PhotoEntry, removeItem, updateItem } from "@/lib/queries";
+import {
+  getSavedChoices,
+  importItems,
+  insertItem,
+  type PhotoEntry,
+  previewImport,
+  removeItem,
+  updateItem,
+} from "@/lib/queries";
 import { QuotaError } from "@/lib/quota";
 import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
 import { users } from "@/lib/schema";
@@ -178,6 +187,47 @@ export async function saveItem(id: string | null, form: FormData): Promise<{ err
   }
   revalidatePath("/");
   return {};
+}
+
+const MAX_CSV_UPLOADS = 40;
+
+export type ImportResult =
+  { error: string } | { header: string[]; ignored: string[]; added: number; skipped: Skipped[] };
+
+async function readUpload(userId: string, form: FormData) {
+  if (tooManyAttempts(`csv:${userId}`, MAX_CSV_UPLOADS)) return tooManyImports;
+  const file = form.get("file");
+  if (!(file instanceof File)) return { error: "Choose a CSV file." };
+  if (file.size > MAX_IMPORT_BYTES) return { error: TOO_LARGE };
+  return readTable(await file.text());
+}
+
+/** Reports what importing a CSV file would do. */
+export async function checkCsv(form: FormData): Promise<ImportResult> {
+  const user = await requireUser();
+  const table = await readUpload(user.id, form);
+  if ("error" in table) return table;
+  const plan = await previewImport(user.id, table);
+  return {
+    header: table.header,
+    ignored: ignoredColumns(table.header),
+    added: plan.items.length,
+    skipped: plan.skipped,
+  };
+}
+
+export async function importCsv(form: FormData): Promise<ImportResult> {
+  const user = await requireUser();
+  const table = await readUpload(user.id, form);
+  if ("error" in table) return table;
+  const plan = await importItems(user.id, table);
+  revalidatePath("/");
+  return {
+    header: table.header,
+    ignored: ignoredColumns(table.header),
+    added: plan.items.length,
+    skipped: plan.skipped,
+  };
 }
 
 export async function deleteItem(id: string) {

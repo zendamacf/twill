@@ -1,6 +1,7 @@
 import "server-only";
 import { and, desc, eq, ne, notInArray, sql } from "drizzle-orm";
 import { db } from "./db";
+import { planImport, type Table } from "./import";
 import type { Item, ItemInput } from "./items";
 import type { Photo } from "./photos";
 import { MAX_ITEMS, MAX_PHOTO_STORAGE, QuotaError } from "./quota";
@@ -193,6 +194,29 @@ export async function updateItem(userId: string, id: string, item: ItemInput, ph
     await setPhotos(tx, id, photos);
     await checkStorage(tx, userId, photos);
     return "saved";
+  });
+}
+
+/** What an import of these rows would do, without doing it. */
+export async function previewImport(userId: string, table: Table) {
+  return planFor(table, await db.select(itemColumns).from(items).where(eq(items.userId, userId)));
+}
+
+const planFor = (table: Table, existing: ItemInput[]) =>
+  planImport(table, existing, MAX_ITEMS - existing.length, `You can keep up to ${MAX_ITEMS} items.`);
+
+export async function importItems(userId: string, table: Table) {
+  return db.transaction(async (tx) => {
+    // Planned under the lock, so that importing twice at once cannot add the same rows twice.
+    await lockUser(tx, userId);
+    const plan = planFor(table, await tx.select(itemColumns).from(items).where(eq(items.userId, userId)));
+    // Postgres limits the values in one statement.
+    for (let start = 0; start < plan.items.length; start += 1000) {
+      const batch = plan.items.slice(start, start + 1000);
+      // The clock, not now(), which would give every row the same time and leave "the newest" to chance.
+      await tx.insert(items).values(batch.map((item) => ({ ...item, userId, createdAt: sql`clock_timestamp()` })));
+    }
+    return plan;
   });
 }
 

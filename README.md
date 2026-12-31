@@ -2,7 +2,7 @@
 
 [![Coverage](https://codecov.io/gh/zendamacf/twill/graph/badge.svg)](https://codecov.io/gh/zendamacf/twill)
 
-A catalog of the clothes you own. Add items with up to six photos each, uploaded or copied from a product page. Browse them by category or brand, search, and export to CSV. Each user has a private account.
+A catalog of the clothes you own. Add items with up to six photos each, uploaded or copied from a product page. Browse them by category or brand, search, and import or export CSV. Each user has a private account.
 
 Built with Next.js, TypeScript, Postgres and Docker Compose.
 

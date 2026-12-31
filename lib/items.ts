@@ -86,7 +86,8 @@ const SIZES: Record<(typeof CATEGORIES)[number], SizeGroup[]> = {
 };
 
 export function sizesFor(category: string): SizeGroup[] {
-  return SIZES[category as keyof typeof SIZES] ?? [];
+  // Only its own keys: a category from a file could be "constructor".
+  return Object.hasOwn(SIZES, category) ? SIZES[category as keyof typeof SIZES] : [];
 }
 
 export const LENGTHS = range(26, 38).map((length) => `L${length}`);
