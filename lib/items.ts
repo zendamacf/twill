@@ -1,3 +1,4 @@
+// Scripts load this file directly with Node, so import only types here, and use no TypeScript that needs compiling.
 import type { items } from "./schema";
 
 export const CATEGORIES = [
@@ -146,7 +147,7 @@ export type Item = ItemInput & Pick<Row, "id"> & { photos: string[] };
 export const MAX_PHOTOS = 6;
 
 /** The longest side of a stored photo, in pixels. */
-export const PHOTO_EDGE = 1200;
+export const PHOTO_EDGE = 800;
 
 export const LIMITS = { brand: 80, style: 120, notes: 1000 };
 

@@ -10,7 +10,7 @@ describe("processPhoto", () => {
   test("makes a WebP photo and thumbnail that fit their sizes", async () => {
     const { image, thumb } = await processPhoto(await picture(2400, 1200).png().toBuffer());
 
-    expect(await sharp(image).metadata()).toMatchObject({ format: "webp", width: PHOTO_EDGE, height: 600 });
+    expect(await sharp(image).metadata()).toMatchObject({ format: "webp", width: PHOTO_EDGE, height: PHOTO_EDGE / 2 });
     expect(await sharp(thumb).metadata()).toMatchObject({ format: "webp", width: 320, height: 160 });
   });
 

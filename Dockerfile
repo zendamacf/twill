@@ -14,7 +14,7 @@ COPY --from=build /app/.next/static ./.next/static
 COPY --from=build /app/scripts ./scripts
 COPY --from=build /app/db/migrations ./db/migrations
 COPY --chmod=755 docker/entrypoint.sh ./docker/
-COPY --from=build /app/lib/password.ts /app/lib/schema.ts ./lib/
+COPY --from=build /app/lib/items.ts /app/lib/password.ts /app/lib/schema.ts ./lib/
 # The scripts import Drizzle, which the standalone output does not include for it.
 COPY --from=build /app/node_modules/drizzle-orm ./node_modules/drizzle-orm
 USER node

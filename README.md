@@ -93,6 +93,18 @@ docker compose exec -T db pg_restore -U twill -d twill --clean --if-exists --exi
 docker compose up -d
 ```
 
+Photos are stored at up to 800 pixels. Versions up to 1.2.0 stored up to 1200. To shrink the older ones, back up the database first, because this can't be undone:
+
+```sh
+docker compose exec app node scripts/shrink-photos.ts
+```
+
+Postgres uses the freed space again for new photos. To return it to the disk instead, run this at a quiet time, because it stops the app from reading photos until it ends:
+
+```sh
+docker compose exec db psql -U twill -d twill -c 'VACUUM FULL item_photos'
+```
+
 Give a user a new random password (the app does not send email):
 
 ```sh

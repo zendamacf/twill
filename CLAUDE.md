@@ -23,7 +23,7 @@ Use Node 26 or later (`nvm use`).
 
 - This Next.js version may differ from what you know. Read the relevant guide in `node_modules/next/dist/docs/` before writing Next.js code.
 - Every item query filters by `userId`. This keeps accounts private.
-- `lib/schema.ts` and `lib/password.ts` are loaded directly by Node in scripts: import only from packages, and use no TypeScript that needs compiling.
+- `lib/schema.ts`, `lib/password.ts` and `lib/items.ts` are loaded directly by Node in scripts: import only from packages (types can come from anywhere), and use no TypeScript that needs compiling.
 - Read each generated migration before committing it, and never edit one that has already run.
 - Add a changeset in `.changeset/` for each change that users or server operators will notice. Don't edit `CHANGELOG.md` by hand.
 
