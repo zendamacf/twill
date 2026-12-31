@@ -15,6 +15,13 @@
       "when": 1798706554877,
       "tag": "0001_catalog",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1798708833852,
+      "tag": "0002_outgoing_silver_centurion",
+      "breakpoints": true
     }
   ]
 }

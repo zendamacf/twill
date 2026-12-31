@@ -6,7 +6,11 @@ const config: NextConfig = {
   poweredByHeader: false,
   // Stops `next dev` from writing AGENTS.md. Project instructions live in CLAUDE.md.
   agentRules: false,
-  experimental: { agentUpgrade: false },
+  experimental: {
+    agentUpgrade: false,
+    // Saving an item sends its new photos.
+    serverActions: { bodySizeLimit: "10mb" },
+  },
 };
 
 export default config;

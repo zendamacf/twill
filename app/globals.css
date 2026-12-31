@@ -119,7 +119,7 @@ textarea {
   color: inherit;
 }
 
-input:not([type="radio"]),
+input:not([type="radio"], [type="file"]),
 select,
 textarea {
   display: block;
@@ -253,7 +253,17 @@ button:disabled {
   text-align: left;
 }
 
+.cover {
+  flex: none;
+  width: 3.5rem;
+  height: 3.5rem;
+  object-fit: contain;
+  background: #fff;
+  border-radius: 4px;
+}
+
 .detail {
+  flex: 1;
   display: grid;
   gap: 0.1rem;
   min-width: 0;
@@ -408,6 +418,54 @@ fieldset {
   .fields .choices {
     grid-template-columns: repeat(2, 1fr);
   }
+}
+
+.photos {
+  display: grid;
+  gap: 0.5rem;
+}
+
+.photo-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: 0.5rem;
+  list-style: none;
+}
+
+.photo-grid .tile {
+  display: grid;
+  justify-items: center;
+  align-content: start;
+  font-size: 0.875rem;
+}
+
+.photo-grid img {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: contain;
+  background: #fff;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+}
+
+.photo-grid .link {
+  min-height: 2rem;
+}
+
+.candidate {
+  width: 100%;
+  padding: 0;
+  border: 3px solid transparent;
+}
+
+.candidate[aria-pressed="true"] {
+  border-color: var(--label);
+}
+
+.link-row {
+  display: flex;
+  gap: 0.5rem;
 }
 
 .buttons {

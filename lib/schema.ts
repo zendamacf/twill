@@ -1,9 +1,22 @@
 // The one definition of the database tables. Scripts load this file directly with Node,
 // so import only from packages here, and use no TypeScript that needs compiling.
 import { sql } from "drizzle-orm";
-import { check, date, foreignKey, index, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import {
+  check,
+  customType,
+  date,
+  foreignKey,
+  index,
+  integer,
+  pgTable,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from "drizzle-orm/pg-core";
 
 const timestamptz = (name: string) => timestamp(name, { withTimezone: true });
+const bytea = customType<{ data: Buffer }>({ dataType: () => "bytea" });
 
 export const users = pgTable(
   "users",
@@ -54,5 +67,24 @@ export const items = pgTable(
     foreignKey({ name: "items_user_id_fkey", columns: [table.userId], foreignColumns: [users.id] }).onDelete("cascade"),
     check("items_fit_check", sql`${table.fit} IN ('small', 'true', 'large')`),
     index("items_user_id_brand_idx").on(table.userId, sql`lower(${table.brand})`),
+  ],
+);
+
+export const itemPhotos = pgTable(
+  "item_photos",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    itemId: uuid("item_id").notNull(),
+    // The photo with the lowest position is the cover.
+    position: integer("position").notNull(),
+    image: bytea("image").notNull(),
+    thumb: bytea("thumb").notNull(),
+    createdAt: timestamptz("created_at").notNull().defaultNow(),
+  },
+  (table) => [
+    foreignKey({ name: "item_photos_item_id_fkey", columns: [table.itemId], foreignColumns: [items.id] }).onDelete(
+      "cascade",
+    ),
+    index("item_photos_item_id_idx").on(table.itemId),
   ],
 );

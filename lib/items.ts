@@ -24,9 +24,14 @@ export type Fit = NonNullable<Row["fit"]>;
 
 export type ItemInput = Pick<Row, "brand" | "style" | "category" | "colour" | "size" | "fit" | "notes" | "bought_on">;
 
-export type Item = ItemInput & Pick<Row, "id">;
+export type Item = ItemInput & Pick<Row, "id"> & { photos: string[] };
 
-const LIMITS = { brand: 80, style: 120, colour: 40, size: 40, notes: 1000 };
+export const MAX_PHOTOS = 6;
+
+/** The longest side of a stored photo, in pixels. */
+export const PHOTO_EDGE = 1200;
+
+export const LIMITS = { brand: 80, style: 120, colour: 40, size: 40, notes: 1000 };
 
 function isDate(value: string) {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(value) || value < "1900") return false;

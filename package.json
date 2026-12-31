@@ -19,9 +19,11 @@
   "dependencies": {
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.3",
+    "node-html-parser": "^9.1.0",
     "pg": "^8.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "sharp": "^0.35.6"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.12",

@@ -4,9 +4,12 @@ import { eq } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { db } from "@/lib/db";
-import { parseItem } from "@/lib/items";
+import { download, ImportError } from "@/lib/fetch-remote";
+import { MAX_PHOTOS, parseItem } from "@/lib/items";
 import { hashPassword, verifyPassword } from "@/lib/password";
-import { insertItem, removeItem, updateItem } from "@/lib/queries";
+import { processPhoto, shrinkPhoto } from "@/lib/photos";
+import { type ProductPage, parseProductPage } from "@/lib/product-page";
+import { insertItem, type PhotoEntry, removeItem, updateItem } from "@/lib/queries";
 import { clearAttempts, tooManyAttempts } from "@/lib/rate-limit";
 import { users } from "@/lib/schema";
 import { createSession, endSession, requireUser } from "@/lib/session";
@@ -70,15 +73,72 @@ export async function logOut() {
   redirect("/login");
 }
 
+const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
+const MAX_DOWNLOAD = { image: 10 * 1024 * 1024, page: 3 * 1024 * 1024 };
+const MAX_IMPORTS = 60;
+
+const importLimitReached = (userId: string) => tooManyAttempts(`import:${userId}`, MAX_IMPORTS);
+const tooManyImports = { error: "Too many imports. Try again in 15 minutes." };
+
+function importError(error: unknown) {
+  if (error instanceof ImportError) return { error: error.message };
+  return { error: "Couldn't load that link. Copy the image address instead, or upload the photo." };
+}
+
+/** Finds the photos and details behind a product page or image link. */
+export async function findPhotos(link: string): Promise<ProductPage | { error: string }> {
+  const user = await requireUser();
+  if (importLimitReached(user.id)) return tooManyImports;
+  try {
+    const { body, type, url } = await download(String(link), MAX_DOWNLOAD);
+    if (type.startsWith("image/")) return { brand: "", name: "", colour: "", images: [url] };
+    const page = parseProductPage(body.toString("utf8"), url);
+    if (page.images.length === 0) {
+      return { error: "No photos found on that page. Copy the image address instead, or upload the photo." };
+    }
+    return page;
+  } catch (error) {
+    return importError(error);
+  }
+}
+
+/** Downloads one photo, so that the form can treat it like an upload. */
+export async function fetchPhoto(link: string): Promise<{ photo: Uint8Array } | { error: string }> {
+  const user = await requireUser();
+  if (importLimitReached(user.id)) return tooManyImports;
+  try {
+    const { body } = await download(String(link), MAX_DOWNLOAD);
+    return { photo: new Uint8Array(await shrinkPhoto(body)) };
+  } catch (error) {
+    return importError(error);
+  }
+}
+
 /** Adds an item, or updates it when an id is given. */
 export async function saveItem(id: string | null, form: FormData): Promise<{ error?: string }> {
   const user = await requireUser();
   const result = parseItem(form);
   if ("error" in result) return result;
 
+  const entries = form.getAll("photo");
+  if (entries.length > MAX_PHOTOS) return { error: `Add up to ${MAX_PHOTOS} photos.` };
+  const photos: PhotoEntry[] = [];
+  for (const entry of entries) {
+    if (typeof entry === "string") {
+      photos.push(entry);
+      continue;
+    }
+    if (entry.size > MAX_PHOTO_BYTES) return { error: "One of the photos is too large." };
+    try {
+      photos.push(await processPhoto(Buffer.from(await entry.arrayBuffer())));
+    } catch {
+      return { error: "One of the photos isn't an image Twill can read." };
+    }
+  }
+
   if (id === null) {
-    await insertItem(user.id, result.item);
-  } else if (!(await updateItem(user.id, id, result.item))) {
+    await insertItem(user.id, result.item, photos);
+  } else if (!(await updateItem(user.id, id, result.item, photos))) {
     return { error: "This item no longer exists." };
   }
   revalidatePath("/");

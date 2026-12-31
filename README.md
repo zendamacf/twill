@@ -1,6 +1,6 @@
 # Twill
 
-A catalog of the clothes you own. Add items by hand, browse them by category or brand, search, and export to CSV. Each user has a private account.
+A catalog of the clothes you own. Add items with up to six photos each, uploaded or copied from a product page. Browse them by category or brand, search, and export to CSV. Each user has a private account.
 
 Built with Next.js, TypeScript, Postgres and Docker Compose.
 
@@ -11,7 +11,7 @@ cp .env.example .env   # set PGPASSWORD
 docker compose up -d --build
 ```
 
-Point your HTTPS reverse proxy at `127.0.0.1:3000`, passing the original `Host` header. Create your account, then set `ALLOW_SIGNUPS=false` in `.env` and run `docker compose up -d`.
+Point your HTTPS reverse proxy at `127.0.0.1:3000`, passing the original `Host` header and allowing request bodies of 10 MB (nginx allows only 1 MB unless you set `client_max_body_size 10m`). Create your account, then set `ALLOW_SIGNUPS=false` in `.env` and run `docker compose up -d`.
 
 On a trusted home network without HTTPS, set `APP_PORT=3000` and `COOKIE_SECURE=false` instead of using a proxy. Passwords then travel unencrypted.
 
@@ -33,10 +33,18 @@ A pre-commit hook runs Biome on staged files. `npm install` sets it up. Run `npm
 
 ## Maintain
 
-Back up the database:
+Back up the database, which includes the photos, so the file grows as you add them:
 
 ```sh
-docker compose exec -T db pg_dump -U twill twill > backup.sql
+docker compose exec -T db pg_dump -U twill -Fc twill > backup.dump
+```
+
+Restore a backup, replacing what is in the database:
+
+```sh
+docker compose stop app
+docker compose exec -T db pg_restore -U twill -d twill --clean --if-exists --exit-on-error --single-transaction < backup.dump
+docker compose start app
 ```
 
 Give a user a new random password (the app does not send email):

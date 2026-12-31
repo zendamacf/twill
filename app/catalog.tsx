@@ -3,6 +3,7 @@
 import { type FormEvent, useRef, useState, useTransition } from "react";
 import { CATEGORIES, FITS, type Item, matches } from "@/lib/items";
 import { deleteItem, saveItem } from "./actions";
+import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
 
 type Editing = { item: Item | null; brand: string };
 
@@ -84,6 +85,10 @@ export function Catalog({ items }: { items: Item[] }) {
             {section.items.map((item) => (
               <li key={item.id}>
                 <button type="button" className="item" onClick={() => setEditing({ item, brand: item.brand })}>
+                  {item.photos[0] && (
+                    // biome-ignore lint/performance/noImgElement: the image optimizer can't send the session cookie.
+                    <img className="cover" src={`/photos/${item.photos[0]}?size=thumb`} alt="" loading="lazy" />
+                  )}
                   <span className="detail">
                     <span className="style">
                       {view === "category" ? `${item.brand} ${item.style}`.trim() : item.style || item.category}
@@ -127,6 +132,18 @@ function ItemDialog({
   const [error, setError] = useState("");
   const [pending, startTransition] = useTransition();
   const opened = useRef(false);
+  const formRef = useRef<HTMLFormElement>(null);
+  const [photos, setPhotos] = useState<FormPhoto[]>(() => item?.photos.map(savedPhoto) ?? []);
+  const [loadingPhotos, setLoadingPhotos] = useState(false);
+
+  // Fills in what the shop page says, without replacing anything already typed.
+  function fill(details: { brand: string; name: string; colour: string }) {
+    const values = { brand: details.brand, style: details.name, colour: details.colour };
+    for (const [name, value] of Object.entries(values)) {
+      const input = formRef.current?.elements.namedItem(name);
+      if (input instanceof HTMLInputElement && !input.value.trim()) input.value = value;
+    }
+  }
 
   function open(dialog: HTMLDialogElement | null) {
     if (dialog && !opened.current) {
@@ -151,14 +168,23 @@ function ItemDialog({
 
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (loadingPhotos) return;
     const form = new FormData(event.currentTarget);
+    for (const photo of photos) form.append("photo", photo.file ?? photo.id);
     run(() => saveItem(item?.id ?? null, form));
   }
 
   return (
     <dialog ref={open} onClose={onClose} aria-labelledby="dialog-title">
-      <form onSubmit={submit} className="fields">
+      <form ref={formRef} onSubmit={submit} className="fields">
         <h2 id="dialog-title">{item ? "Edit item" : "Add item"}</h2>
+        <PhotoField
+          photos={photos}
+          setPhotos={setPhotos}
+          busy={loadingPhotos}
+          setBusy={setLoadingPhotos}
+          onDetails={fill}
+        />
         <label>
           Brand
           <input name="brand" defaultValue={brand} list="brands" maxLength={80} required autoComplete="off" />
@@ -232,7 +258,7 @@ function ItemDialog({
           <button type="button" className="secondary" onClick={onClose}>
             Cancel
           </button>
-          <button type="submit" className="primary" disabled={pending}>
+          <button type="submit" className="primary" disabled={pending || loadingPhotos}>
             {pending ? "Saving…" : "Save"}
           </button>
         </div>
