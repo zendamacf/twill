@@ -9,7 +9,7 @@ import { fetchPhoto, findPhotos } from "../actions";
 /** A saved photo has an id; a new one has a file. */
 export type FormPhoto = { src: string } & ({ id: string; file?: never } | { id?: never; file: File });
 
-export const savedPhoto = (id: string): FormPhoto => ({ id, src: `/photos/${id}?size=thumb` });
+export const savedPhoto = (id: string): FormPhoto => ({ id, src: `/photos/${id}` });
 
 const newPhoto = (file: File): FormPhoto => ({ file, src: URL.createObjectURL(file) });
 

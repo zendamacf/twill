@@ -102,6 +102,10 @@ jobs:
           docker compose exec -T app node -e \
             "require('sharp')({create:{width:1,height:1,channels:3,background:'#000'}}).webp().toBuffer().catch((e)=>{console.error(e);process.exit(1)})"
 
+      # The scripts load files that the image must include.
+      - name: Check the script that shrinks photos
+        run: docker compose exec -T app node scripts/shrink-photos.ts
+
       - name: Check the migrations
         run: docker compose exec -T db psql -U twill -d twill -tAc '\dt' | grep -q item_photos
 
