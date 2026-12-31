@@ -9,13 +9,13 @@ export const metadata: Metadata = { title: "Edit item · Twill" };
 
 export default async function EditItem({ params }: { params: Promise<{ id: string }> }) {
   const user = await requireUser();
-  const item = await getItem(user.id, (await params).id);
+  const [item, brands] = await Promise.all([getItem(user.id, (await params).id), listBrands(user.id)]);
   if (!item) notFound();
 
   return (
     <ItemPage>
       {/* The key starts the form afresh for each item. */}
-      <ItemForm key={item.id} item={item} brands={await listBrands(user.id)} />
+      <ItemForm key={item.id} item={item} brands={brands} />
     </ItemPage>
   );
 }

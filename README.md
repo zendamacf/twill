@@ -7,7 +7,7 @@ Built with Next.js, TypeScript, Postgres and Docker Compose.
 ## Run on a server
 
 ```sh
-cp .env.example .env   # set PGPASSWORD and ALLOW_SIGNUPS=true
+cp .env.example .env   # set PGPASSWORD, APP_DB_PASSWORD and ALLOW_SIGNUPS=true
 docker compose up -d --build
 ```
 

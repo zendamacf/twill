@@ -2,6 +2,10 @@
 
 A new install does not need any of this.
 
+## Give the app its own database password
+
+Add `APP_DB_PASSWORD` to `.env`, with a value that differs from `PGPASSWORD` (`openssl rand -hex 24`). Then run `docker compose up -d --build`.
+
 ## Upgrade from Postgres 17
 
 Postgres 18 cannot read Postgres 17 data, so move it with a dump. Do this with the old version still running, before you update the Compose file:

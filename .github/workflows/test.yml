@@ -23,6 +23,7 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run test:coverage
+      - run: npm run typecheck
 
   # Checks that accounts stay separate, as the role the app uses under Docker Compose.
   database:
@@ -56,6 +57,51 @@ jobs:
       - run: npm ci
       - run: npm run db:migrate
       - run: node scripts/create-app-role.ts
+        env:
+          APP_DB_PASSWORD: ci-only-app
       - run: npm run test:db
         env:
           PGUSER: twill_app
+          PGPASSWORD: ci-only-app
+
+  # Builds the image and starts the whole Compose stack, as a server would.
+  smoke:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create the env file
+        run: |
+          {
+            echo 'PGPASSWORD=ci-only'
+            echo 'APP_DB_PASSWORD=ci-only-app'
+          } > .env
+
+      # Waits until the migrations have run and the app's health check passes.
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait
+
+      - name: Check the health endpoint
+        run: curl -sf http://localhost:3000/health | grep -q ok
+
+      - name: Check the login page
+        run: curl -sf http://localhost:3000/login | grep -q 'Log in to Twill'
+
+      # The image library is native code, which a build can leave out without failing.
+      - name: Check the image library
+        run: |
+          docker compose exec -T app node -e \
+            "require('sharp')({create:{width:1,height:1,channels:3,background:'#000'}}).webp().toBuffer().catch((e)=>{console.error(e);process.exit(1)})"
+
+      - name: Check the migrations
+        run: docker compose exec -T db psql -U twill -d twill -tAc '\dt' | grep -q item_photos
+
+      - name: Show logs
+        if: failure()
+        run: docker compose logs
+
+      - name: Tear down
+        if: always()
+        run: docker compose down -v

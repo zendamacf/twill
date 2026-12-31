@@ -18,7 +18,15 @@ import { ColourField } from "./colour-field";
 import { useReturnToCatalog } from "./history";
 import { type FormPhoto, PhotoField, savedPhoto } from "./photo-field";
 
-export function ItemForm({ item, brand = "", brands }: { item?: Item; brand?: string; brands: string[] }) {
+export function ItemForm({
+  item,
+  brand = "",
+  brands,
+}: {
+  item?: Item & { version: string };
+  brand?: string;
+  brands: string[];
+}) {
   const leave = useReturnToCatalog();
   const [error, setError] = useState("");
   const [category, setCategory] = useState<string>(item?.category ?? CATEGORIES[0]);
@@ -78,6 +86,7 @@ export function ItemForm({ item, brand = "", brands }: { item?: Item; brand?: st
   return (
     <form ref={formRef} onSubmit={submit} className="fields item-form">
       <h1>{item ? "Edit item" : "Add item"}</h1>
+      {item && <input type="hidden" name="version" value={item.version} />}
       <div className="item-columns">
         <PhotoField
           photos={photos}

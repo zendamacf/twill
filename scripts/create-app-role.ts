@@ -3,9 +3,10 @@
 import pg from "pg";
 
 const ROLE = "twill_app";
-const password = process.env.PGPASSWORD;
-if (!password) {
-  console.error("Set PGPASSWORD");
+const password = process.env.APP_DB_PASSWORD;
+// The app must not know the owner's password, or the limits on its role mean nothing.
+if (!password || password === process.env.PGPASSWORD) {
+  console.error("Set APP_DB_PASSWORD to a password that differs from PGPASSWORD");
   process.exit(1);
 }
 

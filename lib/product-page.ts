@@ -39,7 +39,8 @@ export function parseProductPage(html: string, pageUrl: string): ProductPage {
   });
   // Only the first product: later ones are usually recommendations.
   const product: Json = products[0] ?? {};
-  const variants = list(product.hasVariant).filter(isObject);
+  // Capped, because parsing runs on the main thread and a page can list any number of variants.
+  const variants = list(product.hasVariant).filter(isObject).slice(0, 200);
 
   const meta = (name: string) =>
     root

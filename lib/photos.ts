@@ -1,8 +1,11 @@
 import "server-only";
 import sharp from "sharp";
 import { PHOTO_EDGE } from "./items";
+import { limiter } from "./limit";
 
 const THUMB_EDGE = 320;
+// A decoded photo can take 200 MB, so only a few are decoded at once.
+const limit = limiter(2, 50);
 // SVG and the other formats sharp can open are refused. AVIF reports itself as heif.
 const FORMATS = ["jpeg", "png", "webp", "gif", "heif"];
 
@@ -33,8 +36,11 @@ async function resize(input: Buffer, edge: number, quality: number) {
 }
 
 /** Resizes a downloaded photo at high quality, because saving compresses it again. */
-export const shrinkPhoto = (input: Buffer) => resize(input, PHOTO_EDGE, 90);
+export const shrinkPhoto = (input: Buffer) => limit(() => resize(input, PHOTO_EDGE, 90));
 
-export async function processPhoto(input: Buffer): Promise<Photo> {
-  return { image: await resize(input, PHOTO_EDGE, 75), thumb: await resize(input, THUMB_EDGE, 70) };
+export function processPhoto(input: Buffer): Promise<Photo> {
+  return limit(async () => ({
+    image: await resize(input, PHOTO_EDGE, 75),
+    thumb: await resize(input, THUMB_EDGE, 70),
+  }));
 }

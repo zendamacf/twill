@@ -93,8 +93,12 @@ export function PhotoField({
 
   async function importPhoto(url: string) {
     const result = await fetchPhoto(url);
-    if ("error" in result) setError(result.error);
-    else add(new File([new Uint8Array(result.photo)], "photo.webp", { type: "image/webp" }));
+    if ("error" in result) {
+      setError(result.error);
+      return false;
+    }
+    add(new File([new Uint8Array(result.photo)], "photo.webp", { type: "image/webp" }));
+    return true;
   }
 
   function find() {
@@ -116,9 +120,17 @@ export function PhotoField({
 
   function addPicked() {
     run(async () => {
-      for (const url of picked) await importPhoto(url);
+      const failed: string[] = [];
+      for (const url of picked) {
+        if (!(await importPhoto(url))) failed.push(url);
+      }
+      // Failed photos stay selected, ready to try again.
+      setPicked(failed);
+      if (failed.length > 0) {
+        setFound((current) => current.filter((url) => failed.includes(url) || !picked.includes(url)));
+        return;
+      }
       setFound([]);
-      setPicked([]);
       setLink("");
     });
   }

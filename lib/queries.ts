@@ -11,8 +11,14 @@ export type PhotoEntry = string | Photo;
 
 type Transaction = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
+// Ids come from URLs and forms. Checking the shape here lets queries compare them as uuids, which uses the
+// primary key. Casting the column to text instead would scan the table.
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+// Matches no row, because generated ids are never all zeros.
+const uuidOrNone = (id: string) => (UUID.test(id) ? id : "00000000-0000-0000-0000-000000000000");
+
 // Every query here filters by userId. Keep it that way: it is what keeps accounts private.
-const ownItem = (userId: string, id: string) => and(eq(items.userId, userId), sql`${items.id}::text = ${id}`);
+const ownItem = (userId: string, id: string) => and(eq(items.userId, userId), eq(items.id, uuidOrNone(id)));
 
 const itemColumns = {
   id: items.id,
@@ -27,7 +33,7 @@ const itemColumns = {
 };
 
 export async function listItems(userId: string): Promise<Item[]> {
-  const rows = await db
+  const rowsQuery = db
     .select(itemColumns)
     .from(items)
     .where(eq(items.userId, userId))
@@ -38,19 +44,26 @@ export async function listItems(userId: string): Promise<Item[]> {
       sql`${items.createdAt} DESC`,
     );
 
-  const photos = await db
+  const photosQuery = db
     .select({ id: itemPhotos.id, itemId: itemPhotos.itemId })
     .from(itemPhotos)
     .innerJoin(items, eq(items.id, itemPhotos.itemId))
     .where(eq(items.userId, userId))
     .orderBy(itemPhotos.position);
+  const [rows, photos] = await Promise.all([rowsQuery, photosQuery]);
   const byItem = Map.groupBy(photos, (photo) => photo.itemId);
 
   return rows.map((row) => ({ ...row, photos: byItem.get(row.id)?.map((photo) => photo.id) ?? [] }));
 }
 
-export async function getItem(userId: string, id: string): Promise<Item | null> {
-  const [row] = await db.select(itemColumns).from(items).where(ownItem(userId, id));
+// As text, because a Date would drop the microseconds.
+const version = sql<string>`${items.updatedAt}::text`;
+
+export async function getItem(userId: string, id: string): Promise<(Item & { version: string }) | null> {
+  const [row] = await db
+    .select({ ...itemColumns, version })
+    .from(items)
+    .where(ownItem(userId, id));
   if (!row) return null;
   const photos = await db
     .select({ id: itemPhotos.id })
@@ -77,19 +90,32 @@ export async function getSavedChoices(userId: string, id: string) {
   return rows[0];
 }
 
+const ownPhoto = (userId: string, photoId: string) =>
+  and(eq(items.userId, userId), eq(itemPhotos.id, uuidOrNone(photoId)));
+
+/** Whether the user has this photo, without reading its bytes. */
+export async function hasPhoto(userId: string, photoId: string) {
+  const rows = await db
+    .select({ id: itemPhotos.id })
+    .from(itemPhotos)
+    .innerJoin(items, eq(items.id, itemPhotos.itemId))
+    .where(ownPhoto(userId, photoId));
+  return rows.length > 0;
+}
+
 export async function getPhoto(userId: string, photoId: string, size: "image" | "thumb") {
   const rows = await db
     .select({ data: itemPhotos[size] })
     .from(itemPhotos)
     .innerJoin(items, eq(items.id, itemPhotos.itemId))
-    .where(and(eq(items.userId, userId), sql`${itemPhotos.id}::text = ${photoId}`));
+    .where(ownPhoto(userId, photoId));
   return rows[0]?.data ?? null;
 }
 
 // Call only after checking, in the same transaction, that the item belongs to the user.
 async function setPhotos(tx: Transaction, itemId: string, photos: PhotoEntry[]) {
   const kept = photos.filter((photo) => typeof photo === "string");
-  const unlisted = kept.length ? notInArray(sql`${itemPhotos.id}::text`, kept) : undefined;
+  const unlisted = kept.length ? notInArray(itemPhotos.id, kept.map(uuidOrNone)) : undefined;
   await tx.delete(itemPhotos).where(and(eq(itemPhotos.itemId, itemId), unlisted));
 
   for (const [position, photo] of photos.entries()) {
@@ -97,7 +123,7 @@ async function setPhotos(tx: Transaction, itemId: string, photos: PhotoEntry[]) 
       await tx
         .update(itemPhotos)
         .set({ position })
-        .where(and(eq(itemPhotos.itemId, itemId), sql`${itemPhotos.id}::text = ${photo}`));
+        .where(and(eq(itemPhotos.itemId, itemId), eq(itemPhotos.id, uuidOrNone(photo))));
     } else {
       await tx.insert(itemPhotos).values({ ...photo, itemId, position });
     }
@@ -142,17 +168,21 @@ export async function insertItem(userId: string, item: ItemInput, photos: PhotoE
   });
 }
 
-export async function updateItem(userId: string, id: string, item: ItemInput, photos: PhotoEntry[]) {
+/** `seen` is the version the edit started from. An edit of an older one is refused. */
+export async function updateItem(userId: string, id: string, item: ItemInput, photos: PhotoEntry[], seen: string) {
   return db.transaction(async (tx) => {
     await lockUser(tx, userId);
-    const { rowCount } = await tx
+    const [current] = await tx.select({ version }).from(items).where(ownItem(userId, id));
+    if (!current) return "missing";
+    if (current.version !== seen) return "conflict";
+    await tx
       .update(items)
-      .set({ ...item, updatedAt: sql`now()` })
+      // The clock, not now(): a transaction that waited for the lock must still move the version on.
+      .set({ ...item, updatedAt: sql`clock_timestamp()` })
       .where(ownItem(userId, id));
-    if (rowCount !== 1) return false;
     await setPhotos(tx, id, photos);
     await checkStorage(tx, userId, photos);
-    return true;
+    return "saved";
   });
 }
 

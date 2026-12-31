@@ -35,6 +35,8 @@ async function newUser() {
   return id;
 }
 
+const versionOf = async (userId: string, id: string) => (await getItem(userId, id))?.version ?? "";
+
 afterAll(async () => {
   // Deleting a user deletes their items and photos.
   await db.delete(users).where(inArray(users.id, created));
@@ -67,7 +69,7 @@ describe("one user and another's item", () => {
   });
 
   test("cannot change or delete it", async () => {
-    expect(await updateItem(other, id, { ...item, brand: "B" }, [])).toBe(false);
+    expect(await updateItem(other, id, { ...item, brand: "B" }, [], await versionOf(owner, id))).toBe("missing");
     await removeItem(other, id);
 
     expect(await listItems(owner)).toMatchObject([{ brand: "A", photos: [photoId] }]);
@@ -78,6 +80,26 @@ describe("one user and another's item", () => {
 
     expect((await listItems(other))[0].photos).toEqual([]);
     expect(await getPhoto(owner, photoId, "image")).not.toBeNull();
+  });
+});
+
+describe("two edits of one item", () => {
+  test("refuses the one that started from an older version, and keeps the newer photo", async () => {
+    const user = await newUser();
+    await insertItem(user, item, []);
+    const [{ id }] = await listItems(user);
+    const seen = await versionOf(user, id);
+
+    expect(await updateItem(user, id, item, [photo(10)], seen)).toBe("saved");
+    expect(await updateItem(user, id, item, [], seen)).toBe("conflict");
+    expect((await listItems(user))[0].photos).toHaveLength(1);
+  });
+
+  test("treats an id that is not a uuid as unknown", async () => {
+    const user = await newUser();
+
+    expect(await getItem(user, "nonsense")).toBeNull();
+    expect(await getPhoto(user, "nonsense", "thumb")).toBeNull();
   });
 });
 
@@ -98,9 +120,12 @@ describe("limits", () => {
     const user = await newUser();
     await insertItem(user, item, [photo(700)]);
     const [saved] = await listItems(user);
-    await expect(updateItem(user, saved.id, item, [...saved.photos, photo(700)])).rejects.toThrow("storage is full");
+    const seen = await versionOf(user, saved.id);
+    await expect(updateItem(user, saved.id, item, [...saved.photos, photo(700)], seen)).rejects.toThrow(
+      "storage is full",
+    );
 
-    expect(await updateItem(user, saved.id, { ...item, brand: "B" }, saved.photos)).toBe(true);
+    expect(await updateItem(user, saved.id, { ...item, brand: "B" }, saved.photos, seen)).toBe("saved");
   });
 
   test("refuses items past the item limit", async () => {

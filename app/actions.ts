@@ -8,6 +8,7 @@ import { clientIp } from "@/lib/client-ip";
 import { db } from "@/lib/db";
 import { download, ImportError } from "@/lib/fetch-remote";
 import { MAX_PHOTOS, parseItem } from "@/lib/items";
+import { BusyError } from "@/lib/limit";
 import { hashPassword, verifyPassword } from "@/lib/password";
 import { processPhoto, shrinkPhoto } from "@/lib/photos";
 import { type ProductPage, parseProductPage } from "@/lib/product-page";
@@ -95,12 +96,15 @@ export async function logOut() {
 const MAX_PHOTO_BYTES = 5 * 1024 * 1024;
 const MAX_DOWNLOAD = { image: 10 * 1024 * 1024, page: 3 * 1024 * 1024 };
 const MAX_IMPORTS = 60;
+const MAX_SAVES = 300;
 
 const importLimitReached = (userId: string) => tooManyAttempts(`import:${userId}`, MAX_IMPORTS);
 const tooManyImports = { error: "Too many imports. Try again in 15 minutes." };
 
 function importError(error: unknown) {
-  if (error instanceof ImportError) return { error: error.message };
+  if (error instanceof ImportError || error instanceof BusyError) return { error: error.message };
+  // The link is left out, because it says what the user is shopping for.
+  console.error("Import failed", error);
   return { error: "Couldn't load that link. Copy the image address instead, or upload the photo." };
 }
 
@@ -136,6 +140,7 @@ export async function fetchPhoto(link: string): Promise<{ photo: Uint8Array } | 
 /** Adds an item, or updates it when an id is given. */
 export async function saveItem(id: string | null, form: FormData): Promise<{ error?: string }> {
   const user = await requireUser();
+  if (tooManyAttempts(`save:${user.id}`, MAX_SAVES)) return { error: "Too many saves. Try again in 15 minutes." };
   const saved = id === null ? undefined : await getSavedChoices(user.id, id);
   const result = parseItem(form, saved);
   if ("error" in result) return result;
@@ -151,7 +156,9 @@ export async function saveItem(id: string | null, form: FormData): Promise<{ err
     if (entry.size > MAX_PHOTO_BYTES) return { error: "One of the photos is too large." };
     try {
       photos.push(await processPhoto(Buffer.from(await entry.arrayBuffer())));
-    } catch {
+    } catch (error) {
+      if (error instanceof BusyError) return { error: error.message };
+      console.error("Photo processing failed", error);
       return { error: "One of the photos isn't an image Twill can read." };
     }
   }
@@ -159,8 +166,11 @@ export async function saveItem(id: string | null, form: FormData): Promise<{ err
   try {
     if (id === null) {
       await insertItem(user.id, result.item, photos);
-    } else if (!(await updateItem(user.id, id, result.item, photos))) {
-      return { error: "This item no longer exists." };
+    } else {
+      const outcome = await updateItem(user.id, id, result.item, photos, String(form.get("version")));
+      if (outcome === "missing") return { error: "This item no longer exists." };
+      if (outcome === "conflict")
+        return { error: "This item changed somewhere else. Reload the page, then edit again." };
     }
   } catch (error) {
     if (error instanceof QuotaError) return { error: error.message };
