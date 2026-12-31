@@ -9,7 +9,7 @@ import { sessions, users } from "../lib/schema.ts";
 
 const email = process.argv[2]?.trim().toLowerCase();
 if (!email) {
-  console.error("Usage: node scripts/reset-password.mjs <email>");
+  console.error("Usage: node scripts/reset-password.ts <email>");
   process.exit(1);
 }
 
